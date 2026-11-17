@@ -28,6 +28,8 @@ export const user = pgTable("user", {
   streakCount: integer("streak_count").default(0).notNull(),
   streakFreezeCount: integer("streak_freeze_count").default(1).notNull(),
   lastActiveDate: text("last_active_date"),
+  dataVersion: integer("data_version").default(0).notNull(),
+  lastSubmissionId: text("last_submission_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -74,10 +76,11 @@ export const studySets = pgTable("study_sets", {
   title: text("title").notNull(),
   rawText: text("raw_text"),
   contentHash: text("content_hash").notNull().unique(),
+  sourceHash: text("source_hash"),
   isOfficial: boolean("is_official").default(false).notNull(),
   status: text("status").default("PENDING").notNull(),
   createdAt: createdAt(),
-});
+}, (table) => [index("idx_study_sets_source_hash").on(table.sourceHash)]);
 
 export const knowledgeNodes = pgTable("knowledge_nodes", {
   id: id(),
@@ -119,6 +122,26 @@ export const userNodeProgress = pgTable("user_node_progress", {
   updatedAt: updatedAt(),
 }, (table) => [uniqueIndex("idx_user_node_progress_user_node").on(table.userId, table.nodeId)]);
 
+export type QuizQuestionSnapshot = {
+  id: string;
+  nodeId: string;
+  questionText: string;
+  options: string[];
+  correctAnswer: number;
+  explanation: string | null;
+};
+
+export const quizSessions = pgTable("quiz_sessions", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  setId: text("set_id").notNull().references(() => studySets.id, { onDelete: "cascade" }),
+  mode: text("mode", { enum: ["daily", "arena"] }).notNull(),
+  questionSnapshot: jsonb("question_snapshot").$type<QuizQuestionSnapshot[]>().notNull(),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  submittedAt: timestamp("submitted_at"),
+}, (table) => [index("idx_quiz_sessions_user_started").on(table.userId, table.startedAt)]);
+
 export const attemptLogs = pgTable("attempt_logs", {
   id: id(),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
@@ -126,6 +149,10 @@ export const attemptLogs = pgTable("attempt_logs", {
   isCorrect: boolean("is_correct").notNull(),
   timeSpentSeconds: real("time_spent_seconds").notNull(),
   comboMultiplier: real("combo_multiplier").default(1).notNull(),
+  quizSessionId: text("quiz_session_id").references(() => quizSessions.id, { onDelete: "cascade" }),
+  questionId: text("question_id").references(() => questions.id, { onDelete: "cascade" }),
+  mode: text("mode", { enum: ["daily", "arena"] }).default("daily").notNull(),
+  reflexScore: real("reflex_score").default(0).notNull(),
   createdAt: createdAt(),
 }, (table) => [index("idx_attempt_logs_user_created").on(table.userId, table.createdAt)]);
 

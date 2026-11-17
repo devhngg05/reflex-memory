@@ -34,16 +34,20 @@ thiện kiến thức chủ động.
 
 ### 3.1 Đấu trường 60s – Chống gian lận thời gian
 
-1. Client gọi `POST /api/student/arena/start` → server trả `{ quizSessionId, startedAt, signature }`.
-2. `signature = HMAC-SHA256(secret, quizSessionId + "|" + startedAt)`.
-3. Khi submit, server xác minh signature & kiểm tra `now - startedAt ≤ 65s` (tolerance 5s).
-4. Nếu sai chữ ký hoặc quá thời gian → reject toàn bộ bài làm.
+1. Client gọi `GET /api/quiz/[setId]?mode=arena` → server trả câu hỏi và `quizSessionToken`.
+2. Token HMAC SHA-256 ký sessionId/userId/setId/mode/startedAt/expiresAt; server lưu snapshot câu hỏi và đáp án.
+3. `POST /api/attempts/submit` kiểm tra chữ ký, chủ phiên, thứ tự câu, tổng thời gian không vượt thời gian server + 1 giây; arena làm ≤60 giây, nộp ≤65 giây.
+4. Token chỉ dùng một lần. Lưu XP/progress/logs/streak và trạng thái nộp trong một transaction HTTP, chống replay và lost update giữa các phiên đồng thời.
+5. Thời gian riêng từng câu do client đo; cơ chế này xác minh khung thời gian phiên, không chứng minh độc lập tốc độ từng câu.
+
+Điểm phản xạ: đúng ≤8 giây +2; đúng >8–12 giây +1; đúng >12 giây +0.2; sai <2.5 giây -1.5; sai còn lại -1. Combo arena: chuỗi đúng 1–2 x1, 3–4 x2, 5–9 x3, từ10 x5; sai reset. Đúng nhận10 XP × combo, sai0 XP. Điểm node tích lũy không nhân combo. Analytics ba nhóm: MASTERED (điểm≥6, đã làm và trung bình≤12giây), DEVELOPING (điểm>0 còn lại), WEAK (còn lại).
 
 ### 3.2 Streak & Freeze Shield
 
 - Mỗi ngày hoàn thành ≥ 1 bài → `streakCount += 1`.
 - Nếu bỏ 1 ngày và `streakFreezeCount > 0` → trừ 1 freeze, giữ streak.
-- Nếu bỏ 1 ngày và hết freeze → reset streak về 0.
+- Nếu bỏ ngày và hết freeze → streak bắt đầu lại ở 1 khi quay lại học.
+- Triển khai hiện tại: khi quay lại học, streak bắt đầu lại ở 1; mỗi ngày chỉ tăng một lần theo múi giờ Việt Nam. Nhiều ngày bỏ lỡ cần số khiên tương ứng, không đủ thì reset và tiêu số khiên còn lại. Không tự cấp khiên hằng tuần.
 
 ### 3.3 XP & Level
 
@@ -69,5 +73,5 @@ thiện kiến thức chủ động.
 |---|---|
 | Nạp văn bản tuỳ chỉnh | ≤ 15 000 ký tự |
 | Thời gian Đấu trường | 60s + 5s tolerance |
-| Streak Freeze mặc định | 2 khiên / tuần |
+| Streak Freeze mặc định | 1 khiên khi tạo user; chưa có cấp tự động hằng tuần |
 | Số câu hỏi / bộ đề | 10 – 50 |

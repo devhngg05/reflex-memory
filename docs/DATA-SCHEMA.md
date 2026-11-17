@@ -50,6 +50,8 @@ erDiagram
 | streakCount | streak_count | integer, 0 |
 | streakFreezeCount | streak_freeze_count | integer, 1 |
 | lastActiveDate | last_active_date | text?, YYYY-MM-DD |
+| dataVersion | data_version | integer, 0; phiên bản compare-and-swap khi nộp bài |
+| lastSubmissionId | last_submission_id | text?; marker nội bộ cho một transaction nộp bài |
 | createdAt | created_at | timestamp, now() |
 | updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
@@ -97,7 +99,7 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 | createdAt | created_at | timestamp, now() |
 | updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-## 4. Nghiệp vụ (7 bảng)
+## 4. Nghiệp vụ (8 bảng)
 
 ### `study_sets` — export `studySets`
 
@@ -107,7 +109,8 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 | creatorId | creator_id | text FK → user.id |
 | title | title | text |
 | rawText | raw_text | text?, văn bản gốc; API giới hạn 15 000 ký tự |
-| contentHash | content_hash | text UNIQUE; SHA-256 văn bản gốc |
+| contentHash | content_hash | text UNIQUE; SHA-256 văn bản chuẩn hóa với bản gốc, hash khóa user/source với bản sao |
+| sourceHash | source_hash | text?; hash nội dung chuẩn hóa để tái sử dụng AI qua các bản sao |
 | isOfficial | is_official | boolean, false |
 | status | status | text, PENDING |
 | createdAt | created_at | timestamp, now() |
@@ -155,7 +158,7 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 | id | id | text PK |
 | userId | user_id | text FK → user.id |
 | nodeId | node_id | text FK → knowledge_nodes.id |
-| masteryScore | mastery_score | real, 0; thang 0–1 |
+| masteryScore | mastery_score | real, 0; tổng điểm phản xạ gốc, có thể âm; không nhân combo |
 | avgResponseTime | avg_response_time | real, 0; giây |
 | attemptsCount | attempts_count | integer, 0 |
 | updatedAt | updated_at | timestamp, now() + ORM onUpdate |
@@ -170,6 +173,10 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 | isCorrect | is_correct | boolean |
 | timeSpentSeconds | time_spent_seconds | real; giây |
 | comboMultiplier | combo_multiplier | real, 1 |
+| quizSessionId | quiz_session_id | text? FK → quiz_sessions.id; null cho dữ liệu cũ |
+| questionId | question_id | text? FK → questions.id; null cho dữ liệu cũ |
+| mode | mode | text, daily; daily / arena |
+| reflexScore | reflex_score | real, 0; điểm phản xạ sau nhân combo |
 | createdAt | created_at | timestamp, now() |
 
 ### `question_reports` — export `questionReports`
@@ -186,12 +193,31 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 
 Tầng API cần xác minh `questionId` thuộc `nodeId`; các FK riêng lẻ không kiểm tra cặp này.
 
+### `quiz_sessions` — export `quizSessions`
+
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
+|---|---|---|
+| id | id | text PK; UUID của phiên |
+| userId | user_id | text FK → user.id |
+| setId | set_id | text FK → study_sets.id |
+| mode | mode | text; daily / arena |
+| questionSnapshot | question_snapshot | jsonb, QuizQuestionSnapshot[]; toàn bộ câu hỏi/đáp án lúc phát hành |
+| startedAt | started_at | timestamp, now(); API truyền thời gian đã ký |
+| expiresAt | expires_at | timestamp |
+| submittedAt | submitted_at | timestamp?; chỉ nộp khi còn null |
+
+Snapshot có `id, nodeId, questionText, options, correctAnswer, explanation`; không trả đáp án ra API lấy quiz. Xóa bộ đề hoặc user sẽ cascade phiên; không tự dọn phiên hết hạn trong request GET. Cần tác vụ lưu trữ/dọn định kỳ khi vận hành lâu dài.
+
+Nộp bài dùng `user.dataVersion` và `lastSubmissionId` để compare-and-swap, tuần tự hóa các cập nhật XP/progress của cùng user. Một HTTP batch transaction cập nhật user, đánh dấu phiên, chèn logs và upsert progress; request thua tranh chấp không ghi dữ liệu. Các cột này nội bộ, không cho client cập nhật qua Better-Auth.
+
 ## 5. Indexes
 
 | Index | Bảng (cột SQL) | Loại |
 |---|---|---|
 | idx_user_node_progress_user_node | user_node_progress (user_id, node_id) | UNIQUE; một tiến độ cho mỗi user/node |
 | idx_attempt_logs_user_created | attempt_logs (user_id, created_at) | btree |
+| idx_quiz_sessions_user_started | quiz_sessions (user_id, started_at) | btree |
+| idx_study_sets_source_hash | study_sets (source_hash) | btree; tra cứu cache AI |
 | idx_knowledge_nodes_set | knowledge_nodes (set_id) | btree |
 | idx_questions_node | questions (node_id) | btree |
 | idx_question_reports_question | question_reports (question_id) | btree |
@@ -209,4 +235,4 @@ Ngoài ra mỗi bảng có PK index; email, session token và contentHash có UN
 - `npx drizzle-kit push`: đối chiếu và đồng bộ schema trực tiếp lên database. Lệnh này không đánh dấu migration SQL là đã chạy; không áp dụng lại migration khởi tạo lên database đã push nếu chưa baseline migration history.
 - Sau sửa schema: cập nhật tài liệu này, tạo migration và chạy `npx tsc --noEmit`.
 
-Schema mới theo yêu cầu triển khai thay thế thiết kế cũ (tên auth số ít; creatorId/rawText; topicName/coreSummary; questionText/correctAnswer/isVerified; roadmap cá nhân; thời gian theo giây). API contract hiện có là thiết kế cho tầng API tương lai, chưa có endpoint nghiệp vụ; cần ánh xạ DTO hoặc cập nhật contract khi triển khai API.
+Schema hiện có 12 bảng: 4 bảng Better-Auth và 8 bảng nghiệp vụ, gồm `quiz_sessions`. Migration `0001_lovely_warbound.sql` chỉ thêm bảng/cột/index, đã đồng bộ lên Neon bằng Drizzle push. Dữ liệu attempt_logs cũ giữ mode daily, reflexScore 0 và FK phiên/câu hỏi null; không tự suy diễn điểm cũ. DATA-SCHEMA và API-CONTRACTS mô tả cùng implementation hiện tại.

@@ -23,22 +23,23 @@ src/
 │   │   ├── login/page.tsx
 │   │   └── register/page.tsx
 │   ├── (student)/           # Route Group – giao diện học viên
-│   │   ├── layout.tsx       # Server Layout: check role STUDENT, status ACTIVE
-│   │   ├── dashboard/page.tsx
-│   │   ├── study/[setId]/page.tsx
-│   │   ├── arena/page.tsx
-│   │   └── profile/page.tsx
+│   │   ├── layout.tsx       # Server Layout: requireUser() trong Suspense
+│   │   └── learn/page.tsx   # /learn: requireUser() gần nơi đọc dữ liệu
 │   ├── (admin)/             # Route Group – giao diện admin
-│   │   ├── layout.tsx       # Server Layout: check role ADMIN
-│   │   ├── dashboard/page.tsx
-│   │   ├── users/page.tsx
-│   │   ├── questions/page.tsx
-│   │   └── reports/page.tsx
+│   │   ├── layout.tsx       # Server Layout: requireAdmin() trong Suspense
+│   │   ├── admin/layout.tsx # /admin: server guard, sai role → /learn
+│   │   └── admin/page.tsx   # Dashboard 4 thẻ / 3 tab thao tác API thật
 │   ├── api/
 │   │   ├── auth/[...all]/route.ts   # Better-Auth catch-all
-│   │   ├── student/                  # Student API routes
-│   │   └── admin/                    # Admin API routes
+│   │   ├── study-sets/route.ts      # GET/POST tạo, cache hoặc clone Official
+│   │   ├── quiz/[setId]/route.ts    # GET daily/arena và token HMAC
+│   │   ├── attempts/submit/route.ts # POST chấm bài / lưu nguyên tử
+│   │   ├── analytics/[setId]/route.ts
+│   │   ├── arena/leaderboard/route.ts
+│   │   ├── reports/route.ts        # POST báo lỗi
+│   │   └── admin/                 # users, study-sets, reports
 │   ├── layout.tsx           # Root layout
+│   ├── 403/page.tsx         # Thông báo không đủ quyền
 │   └── page.tsx             # Landing / redirect
 ├── components/
 │   ├── ui/                  # Primitive UI components
@@ -49,11 +50,18 @@ src/
 │   └── migrations/          # Drizzle migrations
 ├── lib/
 │   ├── db.ts                # Re-export getDb() từ src/db/index.ts
-│   ├── auth.ts              # Better-Auth server config
+│   ├── auth.ts              # getAuth(): Better-Auth + Drizzle, tạo theo request
 │   ├── auth-client.ts       # Better-Auth client
-│   ├── ai.ts                # AI SDK client config
-│   ├── crypto.ts            # HMAC-SHA256 helpers (arena signing)
-│   └── guards.ts            # requireAuth(), requireAdmin(), requireActive()
+│   ├── auth-validation.ts   # Zod schemas dùng chung cho form và auth hook
+│   ├── auth-redirect.ts     # Kiểm tra đường dẫn next nội bộ
+│   ├── ai-service.ts        # Groq key rotation / model fallback / SHA-256 / lưu câu hỏi
+│   ├── memory-engine.ts     # Điểm, combo, XP/level, streak, lịch ôn tập, token HMAC
+│   ├── study-service.ts     # Phân quyền bộ đề, cache và sao chép dữ liệu
+│   ├── quiz-service.ts      # Phát hành quiz, snapshot, chấm điểm nguyên tử
+│   ├── admin-service.ts     # Summary / phân trang / biên tập học liệu
+│   ├── api.ts               # JSON, body/query Zod, Origin checks, bắt lỗi an toàn
+│   ├── api-error.ts         # ApiError dùng cho API và server guard
+│   └── session-guard.ts     # requireUser(), requireAdmin(): xác minh session + DB
 ├── middleware.ts             # ⚠️ Siêu mỏng – xem mục 3
 └── types/
     └── index.ts             # Shared TypeScript types
@@ -66,7 +74,7 @@ src/
 > **Tuyệt đối KHÔNG** import ORM, database driver, hay bất kỳ thư viện nặng nào.
 
 Middleware **chỉ** được phép:
-1. Đọc cookie `session_token` (hoặc header `Authorization`).
+1. Đọc cookie `better-auth.session_token` hoặc `__Secure-better-auth.session_token`.
 2. Nếu không có cookie → redirect `/login` cho các route cần auth.
 3. **KHÔNG** kiểm tra role, status, hay query database.
 
@@ -75,8 +83,23 @@ Middleware **chỉ** được phép:
 | Nơi kiểm tra | Cách làm |
 |---|---|
 | **Server Layout** `(admin)/layout.tsx` | Gọi `requireAdmin()` → query user, check `role === 'ADMIN'` |
-| **Server Layout** `(student)/layout.tsx` | Gọi `requireActive()` → query user, check `status !== 'BLOCKED'` |
-| **API Route handlers** | Gọi `requireAuth()` / `requireAdmin()` đầu mỗi handler |
+| **Server Layout** `(student)/layout.tsx` | Gọi `requireUser()` → xác minh session và `status === 'ACTIVE'` |
+| **Page / nơi đọc dữ liệu** | Gọi lại guard trước truy vấn; layout không đảm bảo mọi route con được bảo vệ |
+| **API Route handlers** | Gọi `requireUser({ api: true })` hoặc `requireAdmin({ api: true })`; apiHandler chuyển ApiError thành JSON 401/403 |
+
+Middleware chỉ áp dụng `/learn/:path*`, `/admin/:path*`; thiếu cookie chuyển `/login` và giữ đường dẫn ban đầu qua `next`. Cookie giả, hết hạn hoặc bị thu hồi sẽ bị guard phía server từ chối. User bị BLOCKED sau đăng nhập bị chặn ở request tiếp theo; role ADMIN cũng được đọc lại từ DB.
+
+Next.js 16 deprecated tên `middleware.ts` để chuyển sang `proxy.ts`; dự án giữ `src/middleware.ts` theo yêu cầu triển khai và tính tương thích Edge hiện tại. Không thêm `proxy.ts` song song. Middleware không import auth, Drizzle, DB driver hay thư viện auth.
+
+Vì `cacheComponents` đang bật, các bước đọc session nằm trong `<Suspense>`. Guard `await headers()` **trước khi** khởi tạo Better-Auth để tránh tạo random context khi prerender. `getAuth()` tạo DB client trong request, không giữ singleton với `AbortSignal` đã hết hạn. Cookie cache tắt; chỉ dùng React `cache()` trong một render, không `use cache` cho quyền truy cập.
+
+`getAuth()` cấu hình email/password, `drizzleAdapter` với bốn bảng auth và `transaction: false` phù hợp Neon HTTP. Hook tạo user quyết định ADMIN từ `ADMIN_EMAIL`; role/status không cho client ghi. Hook tạo session từ chối user không ACTIVE. `nextCookies()` hỗ trợ đồng bộ cookie khi gọi Better-Auth phía server.
+
+Các API mutation nghiệp vụ dùng Zod, kiểm tra Origin khi có header và không lộ lỗi driver/provider. Toàn bộ truy vấn dùng Drizzle query builder; `sql` chỉ dùng biểu thức/giá trị tham số trong INSERT SELECT có điều kiện, không ghép input vào raw SQL. `db.batch()` là transaction qua HTTP, không dùng interactive transaction/WebSocket. Lưu câu hỏi AI mở client mới sau khi model hoàn tất để không dùng lại AbortSignal 10 giây đã hết hạn.
+
+Quiz lưu snapshot và thời gian ở `quiz_sessions`, ký payload bằng HMAC SHA-256. Khi nộp, compare-and-swap trên user cùng marker riêng chặn replay và lost update giữa các phiên; tất cả cập nhật user/logs/progress/submittedAt chung transaction. Thứ tự câu và tổng thời gian được xác minh; thời gian riêng từng câu do client đo, không phải chứng cứ độc lập từ server.
+
+Dashboard client ở `components/features/admin/AdminDashboard.tsx`, DTO chia sẻ tại `types/admin.ts`. Không truyền DB client, auth config hoặc secret xuống client. Admin chỉ thao tác khóa/mở STUDENT để tránh tự khóa tài khoản quản trị.
 
 ## 4. Luồng xác thực
 
@@ -94,13 +117,13 @@ sequenceDiagram
     L->>DB: getSession() + getUser()
     L->>L: Check role / status
     alt Blocked or wrong role
-        L-->>B: redirect /login hoặc /403
+        L-->>B: redirect /login hoặc /learn
     else OK
         L-->>B: Render page
     end
 
     B->>A: API call + cookie
-    A->>DB: requireAuth() → verify session
+    A->>DB: Verify session + đọc user hiện tại
     A->>A: Check role / status
     A-->>B: JSON response
 ```
@@ -113,5 +136,5 @@ sequenceDiagram
 | Component | PascalCase | `QuizCard.tsx` |
 | Utility / lib | camelCase | `src/lib/crypto.ts` |
 | DB schema | snake_case | `study_sets`, `attempt_logs` |
-| API path | kebab-case | `/api/student/arena/start` |
+| API path | kebab-case | `/api/attempts/submit` |
 | Env var | SCREAMING_SNAKE | `AI_GATEWAY_BASE_URL` |
