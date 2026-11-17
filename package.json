@@ -6,10 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:neon": "node scripts/verify-neon.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.118",
+    "@neon/config": "^1.14.2",
+    "@neon/env": "^2.1.4",
     "@neondatabase/serverless": "^1.2.1",
     "ai": "^7.0.173",
     "better-auth": "^1.7.25",

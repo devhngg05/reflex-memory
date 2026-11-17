@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Reflex Academy
 
-## Getting Started
+Next.js App Router application with Neon Postgres.
 
-First, run the development server:
+## Setup
 
 ```bash
+npm install
+neon login
+neon init -y --org-id org-soft-fog-39137618 --project-id bold-sea-02846076 --branch production --services postgres
+neon deploy
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. `neon deploy` applies `neon.ts` and pulls credentials
+into `.env.local` (or `.env` if it exists). Both environment files and the local
+`.neon` project link are ignored by Git. On an already linked checkout, only
+`neon deploy` is needed to reconcile services and refresh the credentials.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`src/lib/db.ts` exports the server-only `getDb()` Drizzle client. It validates
+`DATABASE_URL` with `@neon/env` against `neon.ts` when called, so builds do not
+require a database connection. Keep all database access on the server.
 
-## Learn More
+The existing `@neondatabase/serverless` driver uses HTTP for stateless queries
+and non-interactive transactions. This works with this Next.js application's
+request handlers without a persistent connection pool. A client has a ten-second
+request timeout; obtain it inside the request that uses it. See Neon's
+[driver guide](https://neon.com/docs/serverless/serverless-driver) and
+[runtime-specific connection recommendations](https://neon.com/docs/connect/choose-connection)
+when choosing a hosting platform.
 
-To learn more about Next.js, take a look at the following resources:
+- `DATABASE_URL`: pooled connection for application queries.
+- `DATABASE_URL_UNPOOLED`: direct connection reserved for future migrations.
+- `NEON_BRANCH` / `NEON_BRANCH_ID`: branch metadata written by the CLI.
+- `NEON_FUNCTION_HOST_SUFFIX`: CLI routing metadata; no Functions are declared.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Only Postgres is enabled. No application tables or schema migrations are needed
+for this starter's connection check. Add future schemas and migrations through
+Drizzle, and test migrations on a development branch before applying them to
+production. Never prefix connection strings with `NEXT_PUBLIC_`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Verification
 
-## Deploy on Vercel
+```bash
+npm run build
+npm run test:neon
+npm run start
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`test:neon` starts the production app on temporary loopback ports, confirms `/`
+loads, and calls `/api/health` against the real configured database twice. It
+checks that Postgres produces a new timestamp each time, so a cached response
+cannot pass. Separate app processes test missing and invalid credentials and
+must return a sanitized HTTP 503. The script stops all its servers afterward;
+it does not modify environment files, database tables, or production data.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`GET /api/health` returns HTTP 200 with
+`{"status":"ok","services":{"postgres":"up"},"checkedAt":"..."}` only after
+a successful SQL query. Unavailable or misconfigured Postgres returns HTTP 503.
+Both responses disable caching and exclude connection details.
+
+`neon deploy` provisions backend services; it does not host the Next.js frontend.
+For remote app hosting, configure `DATABASE_URL` as a server-side secret on that
+host, then deploy the Next.js app there.
