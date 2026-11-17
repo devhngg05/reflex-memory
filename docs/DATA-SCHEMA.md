@@ -1,197 +1,212 @@
-# Reflex Academy – Data Schema
+﻿# Reflex Academy – Data Schema
 > Nguồn sự thật cho cấu trúc database. Map 1-1 với `src/db/schema.ts` (Drizzle ORM).
 
-## 1. ER Diagram
+## 1. Quy ước
+
+- Export TypeScript dùng camelCase; tên bảng/cột PostgreSQL dùng snake_case. Bốn bảng Better-Auth dùng tên số ít `user`, `session`, `account`, `verification` và export cùng tên để adapter nhận diện.
+- Mọi `id` là `text` PK; Drizzle tạo UUID bằng `crypto.randomUUID()` khi insert không truyền ID. Đây là default ở ORM, không phải default SQL. Better-Auth có thể tự truyền ID.
+- Các cột không có dấu `?` đều `NOT NULL`. Timestamp dùng PostgreSQL `timestamp without time zone`, ánh xạ thành `Date`.
+- `createdAt` mặc định `now()`; `updatedAt` mặc định `now()` và Drizzle `$onUpdate` cập nhật khi sửa bằng ORM. SQL trực tiếp phải tự cập nhật `updatedAt`.
+- Mọi FK dùng `ON DELETE CASCADE`. Xóa user hoặc bộ đề sẽ xóa dữ liệu phụ thuộc.
+- `text` có enum trong Drizzle cung cấp kiểu TypeScript; không tạo PostgreSQL enum/CHECK. Validate dữ liệu đầu vào bằng Zod ở tầng API.
+
+## 2. Quan hệ
 
 ```mermaid
 erDiagram
-    users ||--o{ sessions : has
-    users ||--o{ accounts : has
-    users ||--o{ verifications : has
-    users ||--o{ study_sets : creates
-    users ||--o{ user_node_progress : tracks
-    users ||--o{ attempt_logs : attempts
-    users ||--o{ question_reports : reports
+    user ||--o{ session : has
+    user ||--o{ account : has
+    user ||--o{ study_sets : creates
+    user ||--o{ roadmaps : plans
+    user ||--o{ user_node_progress : tracks
+    user ||--o{ attempt_logs : attempts
+    user ||--o{ question_reports : reports
     study_sets ||--o{ knowledge_nodes : contains
-    knowledge_nodes ||--o{ questions : has
-    knowledge_nodes ||--o{ user_node_progress : tracked_by
-    roadmaps ||--o{ knowledge_nodes : references
-    questions ||--o{ attempt_logs : answered_in
-    questions ||--o{ question_reports : reported_in
+    study_sets ||--o{ roadmaps : schedules
+    knowledge_nodes ||--o{ questions : contains
+    knowledge_nodes ||--o{ user_node_progress : tracks
+    knowledge_nodes ||--o{ attempt_logs : receives
+    knowledge_nodes ||--o{ question_reports : receives
+    questions ||--o{ question_reports : receives
 ```
 
-## 2. Bảng Better-Auth (4 bảng)
+`verification` độc lập, tra cứu theo `identifier`, không có FK đến user.
 
-### 2.1 `users` (mở rộng từ Better-Auth)
+## 3. Better-Auth (4 bảng)
 
-| Cột | Kiểu | Mô tả |
+### `user`
+
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | Better-Auth user ID |
-| `name` | `text` | Tên hiển thị |
-| `email` | `text` UNIQUE | Email đăng nhập |
-| `emailVerified` | `boolean` | Đã xác thực email |
-| `image` | `text?` | Avatar URL |
-| `role` | `text` default `'STUDENT'` | `STUDENT` \| `ADMIN` |
-| `status` | `text` default `'ACTIVE'` | `ACTIVE` \| `BLOCKED` |
-| `xp` | `integer` default `0` | Điểm kinh nghiệm |
-| `level` | `integer` default `1` | Level hiện tại |
-| `streakCount` | `integer` default `0` | Số ngày streak liên tục |
-| `streakFreezeCount` | `integer` default `2` | Số khiên freeze còn lại |
-| `lastActiveDate` | `text?` | Ngày hoạt động cuối (YYYY-MM-DD) |
-| `createdAt` | `timestamp` | Ngày tạo |
-| `updatedAt` | `timestamp` | Ngày cập nhật |
+| id | id | text PK |
+| name | name | text |
+| email | email | text UNIQUE |
+| emailVerified | email_verified | boolean, false |
+| image | image | text? |
+| role | role | text, STUDENT; STUDENT / ADMIN |
+| status | status | text, ACTIVE; ACTIVE / BLOCKED |
+| xp | xp | integer, 0 |
+| level | level | integer, 1 |
+| streakCount | streak_count | integer, 0 |
+| streakFreezeCount | streak_freeze_count | integer, 1 |
+| lastActiveDate | last_active_date | text?, YYYY-MM-DD |
+| createdAt | created_at | timestamp, now() |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-### 2.2 `sessions`
+### `session`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | Session ID |
-| `userId` | `text` FK → users | |
-| `token` | `text` UNIQUE | Session token |
-| `expiresAt` | `timestamp` | Hết hạn |
-| `ipAddress` | `text?` | |
-| `userAgent` | `text?` | |
-| `createdAt` | `timestamp` | |
-| `updatedAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| token | token | text UNIQUE |
+| expiresAt | expires_at | timestamp |
+| ipAddress | ip_address | text? |
+| userAgent | user_agent | text? |
+| createdAt | created_at | timestamp, now() |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-### 2.3 `accounts`
+### `account`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | |
-| `userId` | `text` FK → users | |
-| `accountId` | `text` | |
-| `providerId` | `text` | `credential` / social |
-| `accessToken` | `text?` | |
-| `refreshToken` | `text?` | |
-| `expiresAt` | `timestamp?` | |
-| `password` | `text?` | Hashed password |
-| `createdAt` | `timestamp` | |
-| `updatedAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| accountId | account_id | text |
+| providerId | provider_id | text; credential hoặc social provider |
+| accessToken | access_token | text? |
+| refreshToken | refresh_token | text? |
+| idToken | id_token | text? |
+| accessTokenExpiresAt | access_token_expires_at | timestamp? |
+| refreshTokenExpiresAt | refresh_token_expires_at | timestamp? |
+| scope | scope | text? |
+| password | password | text?, hashed password |
+| createdAt | created_at | timestamp, now() |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-### 2.4 `verifications`
+Các trường token theo [core schema Better Auth](https://better-auth.com/docs/concepts/database), thay cho trường `expiresAt` chung của account trong thiết kế cũ.
 
-| Cột | Kiểu | Mô tả |
+### `verification`
+
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | |
-| `identifier` | `text` | Email hoặc token target |
-| `value` | `text` | Verification code / token |
-| `expiresAt` | `timestamp` | |
-| `createdAt` | `timestamp` | |
-| `updatedAt` | `timestamp` | |
+| id | id | text PK |
+| identifier | identifier | text |
+| value | value | text |
+| expiresAt | expires_at | timestamp |
+| createdAt | created_at | timestamp, now() |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-## 3. Bảng nghiệp vụ (7 bảng)
+## 4. Nghiệp vụ (7 bảng)
 
-### 3.1 `study_sets`
+### `study_sets` — export `studySets`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `userId` | `text` FK → users | Người tạo |
-| `title` | `text` | Tên bộ đề |
-| `sourceText` | `text?` | Văn bản gốc (≤ 15 000 ký tự) |
-| `contentHash` | `text` UNIQUE | SHA-256 của sourceText → chống trùng lặp |
-| `isOfficial` | `boolean` default `false` | Admin ghim = true |
-| `questionCount` | `integer` default `0` | Cache số câu hỏi |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| creatorId | creator_id | text FK → user.id |
+| title | title | text |
+| rawText | raw_text | text?, văn bản gốc; API giới hạn 15 000 ký tự |
+| contentHash | content_hash | text UNIQUE; SHA-256 văn bản gốc |
+| isOfficial | is_official | boolean, false |
+| status | status | text, PENDING |
+| createdAt | created_at | timestamp, now() |
 
-### 3.2 `knowledge_nodes`
+### `knowledge_nodes` — export `knowledgeNodes`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `setId` | `text` FK → study_sets | Thuộc bộ đề nào |
-| `title` | `text` | Tên nút kiến thức |
-| `summary` | `text?` | Tóm tắt |
-| `orderIndex` | `integer` | Thứ tự hiển thị |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| setId | set_id | text FK → study_sets.id |
+| topicName | topic_name | text |
+| coreSummary | core_summary | text? |
+| orderIndex | order_index | integer |
 
-### 3.3 `questions`
+### `questions`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `nodeId` | `text` FK → knowledge_nodes | Thuộc nút kiến thức |
-| `content` | `text` | Nội dung câu hỏi |
-| `options` | `jsonb` | `["A","B","C","D"]` |
-| `correctIndex` | `integer` | Vị trí đáp án đúng (0-3) |
-| `explanation` | `text?` | Giải thích đáp án |
-| `difficulty` | `text` default `'MEDIUM'` | `EASY` \| `MEDIUM` \| `HARD` |
-| `status` | `text` default `'PENDING'` | `PENDING` \| `APPROVED` \| `REJECTED` |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| nodeId | node_id | text FK → knowledge_nodes.id |
+| questionText | question_text | text |
+| options | options | jsonb, string[]; bốn đáp án |
+| correctAnswer | correct_answer | integer; chỉ số đáp án 0–3 trong options |
+| explanation | explanation | text? |
+| isVerified | is_verified | boolean, false |
+| createdAt | created_at | timestamp, now() |
 
-### 3.4 `roadmaps`
+### `roadmaps`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `title` | `text` | Tên lộ trình |
-| `description` | `text?` | Mô tả |
-| `nodeIds` | `jsonb` | Danh sách node ID theo thứ tự |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| setId | set_id | text FK → study_sets.id |
+| durationDays | duration_days | integer; số ngày lộ trình |
+| scheduleDates | schedule_dates | jsonb, string[]; các ngày YYYY-MM-DD |
+| startDate | start_date | date; TypeScript string YYYY-MM-DD |
+| endDate | end_date | date; TypeScript string YYYY-MM-DD |
+| status | status | text, ACTIVE |
 
-### 3.5 `user_node_progress`
+### `user_node_progress` — export `userNodeProgress`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `userId` | `text` FK → users | |
-| `nodeId` | `text` FK → knowledge_nodes | |
-| `masteryScore` | `real` default `0` | 0.0 – 1.0 |
-| `totalAttempts` | `integer` default `0` | |
-| `correctAttempts` | `integer` default `0` | |
-| `lastAttemptAt` | `timestamp?` | |
-| `updatedAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| nodeId | node_id | text FK → knowledge_nodes.id |
+| masteryScore | mastery_score | real, 0; thang 0–1 |
+| avgResponseTime | avg_response_time | real, 0; giây |
+| attemptsCount | attempts_count | integer, 0 |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-### 3.6 `attempt_logs`
+### `attempt_logs` — export `attemptLogs`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `userId` | `text` FK → users | |
-| `questionId` | `text` FK → questions | |
-| `selectedIndex` | `integer` | Đáp án chọn |
-| `isCorrect` | `boolean` | |
-| `responseTimeMs` | `integer` | Thời gian phản hồi (ms) |
-| `mode` | `text` | `PRACTICE` \| `ARENA` |
-| `sessionId` | `text?` | Arena session ID |
-| `xpEarned` | `integer` default `0` | |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| nodeId | node_id | text FK → knowledge_nodes.id |
+| isCorrect | is_correct | boolean |
+| timeSpentSeconds | time_spent_seconds | real; giây |
+| comboMultiplier | combo_multiplier | real, 1 |
+| createdAt | created_at | timestamp, now() |
 
-### 3.7 `question_reports`
+### `question_reports` — export `questionReports`
 
-| Cột | Kiểu | Mô tả |
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
 |---|---|---|
-| `id` | `text` PK | UUID |
-| `questionId` | `text` FK → questions | |
-| `userId` | `text` FK → users | Người báo |
-| `reason` | `text` | Lý do báo lỗi |
-| `status` | `text` default `'OPEN'` | `OPEN` \| `RESOLVED` \| `DISMISSED` |
-| `adminNote` | `text?` | Ghi chú admin |
-| `createdAt` | `timestamp` | |
+| id | id | text PK |
+| userId | user_id | text FK → user.id |
+| nodeId | node_id | text FK → knowledge_nodes.id |
+| questionId | question_id | text FK → questions.id |
+| reason | reason | text |
+| status | status | text, OPEN; OPEN / RESOLVED / DISMISSED |
+| createdAt | created_at | timestamp, now() |
 
-## 4. Database Indexes (bắt buộc)
+Tầng API cần xác minh `questionId` thuộc `nodeId`; các FK riêng lẻ không kiểm tra cặp này.
 
-```sql
--- Composite: query progress theo user + node
-CREATE INDEX idx_user_node_progress_user_node ON user_node_progress (userId, nodeId);
+## 5. Indexes
 
--- Composite: query attempt history theo user + thời gian
-CREATE INDEX idx_attempt_logs_user_created ON attempt_logs (userId, createdAt);
+| Index | Bảng (cột SQL) | Loại |
+|---|---|---|
+| idx_user_node_progress_user_node | user_node_progress (user_id, node_id) | UNIQUE; một tiến độ cho mỗi user/node |
+| idx_attempt_logs_user_created | attempt_logs (user_id, created_at) | btree |
+| idx_knowledge_nodes_set | knowledge_nodes (set_id) | btree |
+| idx_questions_node | questions (node_id) | btree |
+| idx_question_reports_question | question_reports (question_id) | btree |
+| idx_session_user | session (user_id) | btree |
+| idx_account_user | account (user_id) | btree |
+| idx_verification_identifier | verification (identifier) | btree |
 
--- Single: query nodes / questions theo set
-CREATE INDEX idx_knowledge_nodes_set ON knowledge_nodes (setId);
+Ngoài ra mỗi bảng có PK index; email, session token và contentHash có UNIQUE constraint/index.
 
--- Single: query questions theo node
-CREATE INDEX idx_questions_node ON questions (nodeId);
+## 6. Kết nối và quản lý schema
 
--- Single: query reports theo question
-CREATE INDEX idx_question_reports_question ON question_reports (questionId);
+- `src/db/index.ts` export `getDb()`, tạo Neon HTTP client theo request và truyền toàn bộ schema vào Drizzle. `src/lib/db.ts` re-export để giữ tương thích.
+- `drizzle.config.ts` dùng `@next/env` nạp `.env*`; đọc `DATABASE_URL_UNPOOLED` nếu có, hoặc dùng `DATABASE_URL` và bỏ hậu tố hostname `-pooler` để chạy migration qua endpoint trực tiếp.
+- `npx drizzle-kit generate`: tạo SQL migration trong `src/db/migrations/`.
+- `npx drizzle-kit push`: đối chiếu và đồng bộ schema trực tiếp lên database. Lệnh này không đánh dấu migration SQL là đã chạy; không áp dụng lại migration khởi tạo lên database đã push nếu chưa baseline migration history.
+- Sau sửa schema: cập nhật tài liệu này, tạo migration và chạy `npx tsc --noEmit`.
 
--- Unique: chống trùng content
--- (đã implicit qua UNIQUE constraint trên study_sets.contentHash)
-```
-
-> [!IMPORTANT]
-> Mọi thay đổi schema phải cập nhật **cả** file này **và** `src/db/schema.ts`, sau đó chạy
-> `npx drizzle-kit generate` để tạo migration.
+Schema mới theo yêu cầu triển khai thay thế thiết kế cũ (tên auth số ít; creatorId/rawText; topicName/coreSummary; questionText/correctAnswer/isVerified; roadmap cá nhân; thời gian theo giây). API contract hiện có là thiết kế cho tầng API tương lai, chưa có endpoint nghiệp vụ; cần ánh xạ DTO hoặc cập nhật contract khi triển khai API.

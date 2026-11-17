@@ -45,9 +45,10 @@ src/
 │   └── features/            # Feature-specific components
 ├── db/
 │   ├── schema.ts            # Drizzle schema (single source of truth)
+│   ├── index.ts             # getDb() – typed Neon HTTP client, tạo trong request
 │   └── migrations/          # Drizzle migrations
 ├── lib/
-│   ├── db.ts                # getDb() – Neon HTTP client
+│   ├── db.ts                # Re-export getDb() từ src/db/index.ts
 │   ├── auth.ts              # Better-Auth server config
 │   ├── auth-client.ts       # Better-Auth client
 │   ├── ai.ts                # AI SDK client config
