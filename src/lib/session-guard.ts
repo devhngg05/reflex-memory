@@ -11,9 +11,9 @@ import { ApiError } from "@/lib/api-error";
 
 /** Deduplicate only within one server render; never cache permissions across requests. */
 const currentUser = cache(async () => {
-  // Enter request scope before Better Auth initializes its random IDs/context.
   const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({
+  const auth = await getAuth();
+  const session = await auth.api.getSession({
     headers: requestHeaders,
     query: { disableCookieCache: true, disableRefresh: true },
   });

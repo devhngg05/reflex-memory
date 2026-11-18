@@ -14,7 +14,7 @@ Better-Auth xử lý tự động qua catch-all `src/app/api/auth/[...all]/route
 
 ### Cấu hình và dữ liệu đầu vào
 
-- Better-Auth dùng `drizzleAdapter` với bốn bảng `user`, `session`, `account`, `verification` trong `src/db/schema.ts`. Runtime dùng Neon HTTP, adapter không dùng interactive transaction.
+- Better-Auth dùng `drizzleAdapter` với bốn bảng `user`, `session`, `account`, `verification` trong `src/db/schema.ts`. Runtime dùng Neon HTTP, adapter không dùng interactive transaction. `getAuth()` chờ `connection()` trước khi khởi tạo; session guard và auth handler chờ `getAuth()` để auth luôn được tạo theo request, không chạy khi prerender.
 - Cần `BETTER_AUTH_SECRET` ít nhất 32 ký tự, `BETTER_AUTH_URL` là URL HTTP(S) của ứng dụng và `ADMIN_EMAIL` hợp lệ. Không đưa các biến này vào client bundle.
 - `POST /api/auth/sign-up/email`: body `{ "name": "Minh Anh", "email": "ban@example.com", "password": "mat-khau-it-nhat-8-ky-tu" }`. Tên được trim, dài 2–80 ký tự; mật khẩu 8–128 ký tự, không trim mật khẩu. Đăng ký thành công tự tạo session.
 - `POST /api/auth/sign-in/email`: body `{ "email": "ban@example.com", "password": "..." }`. Email được chuẩn hóa chữ thường; mật khẩu bắt buộc, tối đa 128 ký tự. Có thể truyền `rememberMe` (boolean) và `callbackURL` theo Better-Auth.
@@ -48,7 +48,7 @@ Cookie mặc định là `better-auth.session_token` cho HTTP hoặc `__Secure-b
 1. `src/middleware.ts` chỉ kiểm tra cookie session tồn tại cho `/learn/:path*`, `/admin/:path*`. Thiếu cookie → `/login?next=<đường-dẫn-ban-đầu>`. Có cookie chưa có nghĩa là đã xác thực.
 2. `src/lib/session-guard.ts`: `requireUser()` xác minh session qua Better-Auth và đọc user hiện tại từ DB; không có user/session → `/login`, user không ACTIVE → `/login?error=blocked`. `requireAdmin()` gọi `requireUser()` rồi yêu cầu role ADMIN; sai quyền → `/learn`. Truyền `{ api: true }` để trả lỗi 401/403 thay cho redirect.
 
-Server layout của hai route group gọi guard trong Suspense; trang `/learn` và `/admin` cũng gọi guard ngay trước khi đọc dữ liệu. React `cache()` chỉ khử truy vấn trùng trong một server render, không lưu quyền giữa các request. Khi thêm trang/Server Action/API có dữ liệu riêng tư, phải xác thực ở nơi đọc/ghi dữ liệu; middleware hoặc layout riêng lẻ không thay thế bước này. API nghiệp vụ dùng guard với `{ api: true }` và xử lý ApiError thành JSON.
+Server layout của hai route group gọi guard trong Suspense; các trang Learn/Quiz/Arena/Dashboard và Admin cũng gọi guard ngay trước khi đọc dữ liệu, trong component async dưới Suspense của chính trang để điều hướng giữa các trang con không bị chặn. React `cache()` chỉ khử truy vấn trùng trong một server render, không lưu quyền giữa các request. Khi thêm trang/Server Action/API có dữ liệu riêng tư, phải xác thực ở nơi đọc/ghi dữ liệu; middleware hoặc layout riêng lẻ không thay thế bước này. API nghiệp vụ dùng guard với `{ api: true }` và xử lý ApiError thành JSON.
 
 Đăng nhập/đăng ký xong chuyển đến `/learn` (STUDENT) hoặc `/admin` (ADMIN); `next` chỉ chấp nhận đường dẫn nội bộ thuộc `/learn` hoặc `/admin` để tránh open redirect. `/learn` cho phép mọi user ACTIVE, gồm ADMIN. `/403` là trang thông báo công khai sau redirect, không phải endpoint trả HTTP 403. Session đã tồn tại của user vừa bị BLOCKED vẫn có thể xuất hiện trong `get-session`; quyền truy cập dữ liệu được từ chối bởi kiểm tra DB của guard.
 

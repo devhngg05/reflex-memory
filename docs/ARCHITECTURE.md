@@ -91,7 +91,9 @@ Middleware chỉ áp dụng `/learn/:path*`, `/admin/:path*`; thiếu cookie chu
 
 Next.js 16 deprecated tên `middleware.ts` để chuyển sang `proxy.ts`; dự án giữ `src/middleware.ts` theo yêu cầu triển khai và tính tương thích Edge hiện tại. Không thêm `proxy.ts` song song. Middleware không import auth, Drizzle, DB driver hay thư viện auth.
 
-Vì `cacheComponents` đang bật, các bước đọc session nằm trong `<Suspense>`. Guard `await headers()` **trước khi** khởi tạo Better-Auth để tránh tạo random context khi prerender. `getAuth()` tạo DB client trong request, không giữ singleton với `AbortSignal` đã hết hạn. Cookie cache tắt; chỉ dùng React `cache()` trong một render, không `use cache` cho quyền truy cập.
+Vì `cacheComponents` đang bật, các bước đọc session nằm trong `<Suspense>`. `getAuth()` là hàm async, gọi `await connection()` từ `next/server` **trước khi** tạo DB client và khởi tạo Better-Auth để random context chỉ được tạo khi có request. Guard và auth route handler đều `await getAuth()`; client suy luận additional fields từ `Awaited<ReturnType<typeof getAuth>>`. Không giữ DB singleton với `AbortSignal` đã hết hạn. Cookie cache tắt; chỉ dùng React `cache()` trong một render, không `use cache` cho quyền truy cập.
+
+Các trang `/learn`, `/learn/quiz/[setId]`, `/learn/arena`, `/learn/arena/[setId]`, `/learn/dashboard/[setId]` và `/admin` đặt guard cùng phần đọc params trong component async bên dưới Suspense của chính trang. Boundary ở layout không bao phủ điều hướng giữa các trang dùng chung layout. Tiêu đề Learn, luật combo và liên kết thoát Arena nằm ngoài boundary của dữ liệu động; các fallback hiển thị thông báo tải xác định.
 
 `getAuth()` cấu hình email/password, `drizzleAdapter` với bốn bảng auth và `transaction: false` phù hợp Neon HTTP. Hook tạo user quyết định ADMIN từ `ADMIN_EMAIL`; role/status không cho client ghi. Hook tạo session từ chối user không ACTIVE. `nextCookies()` hỗ trợ đồng bộ cookie khi gọi Better-Auth phía server.
 

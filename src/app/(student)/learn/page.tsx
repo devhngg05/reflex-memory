@@ -1,18 +1,23 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { requireUser } from "@/lib/session-guard";
+import { LearnHub } from "@/components/features/learn/LearnHub";
 
-export default async function LearnPage() {
-  // Keep the check next to the data even when the shared layout has already checked access.
-  const currentUser = await requireUser();
+async function StudySets() {
+  await requireUser();
+  return <LearnHub />;
+}
+
+export default function LearnPage() {
   return (
-    <section>
-      <span className="eyebrow">KHÔNG GIAN HỌC TẬP</span>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight">Chào {currentUser.name}!</h1>
-      <p className="mt-4 text-slate-500">Bạn đã sẵn sàng cho hành trình học tập tại Reflex Academy.</p>
-      <dl className="mt-8 grid max-w-xl grid-cols-3 gap-4 rounded-2xl border border-slate-200 bg-white p-6">
-        {[{ label: "Cấp độ", value: currentUser.level }, { label: "Điểm XP", value: currentUser.xp }, { label: "Chuỗi ngày học", value: currentUser.streakCount }].map(({ label, value }) => <div key={label}><dt className="text-sm text-slate-500">{label}</dt><dd className="mt-2 text-2xl font-semibold text-violet-600">{value}</dd></div>)}
-      </dl>
-      {currentUser.role === "ADMIN" && <Link href="/admin" className="button-primary mt-8">Mở trang quản trị</Link>}
-    </section>
+    <div className="space-y-8">
+      <div>
+        <span className="eyebrow">KHÔNG GIAN HỌC TẬP</span>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Luyện trắc nghiệm</h1>
+        <p className="mt-2 text-slate-500">Chọn bộ đề để luyện tập hoặc tạo bộ đề từ tài liệu của bạn.</p>
+      </div>
+      <Suspense fallback={<p role="status" className="text-slate-500">Đang tải bộ đề…</p>}>
+        <StudySets />
+      </Suspense>
+    </div>
   );
 }

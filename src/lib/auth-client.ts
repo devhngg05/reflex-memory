@@ -5,5 +5,5 @@ import { createAuthClient } from "better-auth/react";
 import type { getAuth } from "@/lib/auth";
 
 export const authClient = createAuthClient({
-  plugins: [inferAdditionalFields<ReturnType<typeof getAuth>>()],
+  plugins: [inferAdditionalFields<Awaited<ReturnType<typeof getAuth>>>()],
 });

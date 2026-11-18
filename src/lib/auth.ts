@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { account, session, user, verification } from "@/db/schema";
@@ -17,7 +18,9 @@ const authEnvSchema = z.object({
 });
 
 /** Create inside a request: the Neon client's timeout must never be shared across requests. */
-export function getAuth() {
+export async function getAuth() {
+  await connection();
+
   const env = authEnvSchema.safeParse({
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,

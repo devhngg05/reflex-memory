@@ -3,6 +3,39 @@
 Tất cả thay đổi đáng chú ý được ghi nhận ở đây.
 Format theo [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- Khắc phục Insight `blocking-prerender-random` trên `/learn` và các route dùng chung auth: `getAuth()` chờ `connection()` trước khi khởi tạo Better-Auth; session guard và auth handler chờ kết quả async. Cập nhật kiểu suy luận client bằng `Awaited` để giữ các trường role/status.
+- Thêm boundary Suspense tại các trang Learn, Quiz, Arena, Dashboard và Admin để phần đọc auth/params không chặn điều hướng giữa các trang con. Giữ tiêu đề Learn, luật combo và liên kết thoát Arena ngoài vùng tải động; các fallback có nội dung rõ ràng và không dùng giá trị ngẫu nhiên.
+
+### Notes
+- **Xác minh bản sửa auth/boundary (2026-11-18)**: TypeScript, ESLint trên các file thay đổi và production build đều thành công. Chromium/Playwright tải lại sáu route Learn/Quiz/Arena/Dashboard/Admin, kiểm tra điều hướng qua liên kết, shell có nội dung và nội dung động tải xong; không còn Issue/Insight. Đăng ký, đăng nhập, đăng xuất, đọc session và chặn sai quyền hoạt động; tài khoản và học liệu thử đã được dọn.
+- **Kiểm tra TypeScript (2026-11-18)**: rà soát 32 file mới hoặc đang chỉnh sửa trong `src/`, gồm các trang Learn/Quiz/Arena/Dashboard, component UI, tiện ích và kiểu dữ liệu học viên; không phát hiện file rỗng hoặc ghi dở gây lỗi biên dịch.
+- `npx tsc --noEmit` và `npx tsc --noEmit --incremental false` đều đạt **0 lỗi** (exit code 0). Mã nguồn hiện tại đã vượt qua kiểm tra; không phát sinh sửa đổi code trong lần rà soát này.
+
+## [0.2.0] – 2026-11-17
+
+### Added
+- **Learn Hub** (`/learn`): tab "Kho bộ đề chuẩn" / "Tự tạo từ tài liệu", danh sách bộ đề với trạng thái READY/PENDING/ERROR, form tạo bộ đề (đếm 15.000 ký tự, ước lượng số câu, chọn lịch ôn 7/30/60 ngày) và chuyển Official.
+- **Learn Header**: XP bar, Level, Streak + Khiên, nút bật/tắt âm thanh (lưu `localStorage`, đồng bộ đa tab) và đăng xuất dạng icon gọn.
+- **Quiz Player** (`/learn/quiz/[setId]`): đồng hồ phản xạ từng câu (xanh <8s / vàng 8–12s / cam >12s), CountdownRing phiên, linh vật `Mascot` 6 biểu cảm mở khóa theo level (kính VR ≥3, tai nghe ≥6, áo choàng sét ≥10), phím tắt 1–4 và A–D, báo lỗi câu hỏi.
+- **Quiz Result Review**: chấm điểm từng câu từ `attempts/submit`, hiển thị đáp án đúng, giải thích, điểm phản xạ, XP, combo và nút báo lỗi.
+- **Bản đồ Chòm sao Tri thức** (`KnowledgeConstellation`): node SVG bố trí theo vành đồng tâm (WEAK trong cùng, MASTERED ngoài cùng), màu Đỏ/Vàng/Xanh ngọc theo nhóm, độ sáng và quầng pulse tỉ lệ `masteryScore`, bán kính theo `attemptsCount`, hover/focus xem chi tiết.
+- **Dashboard học viên** (`/learn/dashboard/[setId]`): 3 thẻ tổng hợp + biểu đồ Recharts PieChart phân bố 3 nhóm kiến thức + chòm sao tri thức + danh sách chủ đề.
+- **Đấu trường 60 giây** (`/learn/arena`): chọn bộ đề Official READY, bảng luật combo x2/x3/x5, Top 20 bảng xếp hạng tuần; trang chơi `/learn/arena/[setId]` dùng chung `QuizPlayer` chế độ `arena` (xáo câu, tự chuyển câu, tự nộp khi hết 65s).
+- **Combo HUD trực tiếp**: `ComboBadge` hiển thị hệ số thật từ `formatCombo` (3–4 → x2, 5–9 → x3, ≥10 → x5) kèm confetti ở mốc 2/3/5/10.
+- **Âm thanh Web Audio** (`src/lib/sound-fx.ts`): `playCorrect`, `playWrong`, `playSelect`, `playTick`, `playComboUp`, `playSound`; mute lưu `localStorage` và phát `CustomEvent`.
+- **Tiện ích**: `src/lib/quiz-timer.ts`, `src/lib/combo.ts`, `src/lib/api-client.ts` (`requestJson`, `ApiClientError`, `toErrorMessage`), `src/types/student.ts`.
+
+### Fixed
+- Nộp bài không còn tự điền option A cho câu bỏ trống: payload chỉ gửi chuỗi câu đã trả lời liên tiếp đúng thứ tự snapshot, tránh server chấm sai.
+- Đếm sai số câu đã trả lời / khoá phím tắt khi modal báo lỗi mở hoặc đang nộp.
+
+### Notes
+- Combo hiển thị trong lúc chơi Arena là **dự phóng theo tốc độ trả lời (<8s)** vì API quiz không trả `correctAnswer` khi đang làm; hệ số chính thức do server chấm khi nộp.
+- Thêm devDependency `@types/canvas-confetti`.
+
 ## [0.1.0] – 2026-11-17
 
 ### Added
