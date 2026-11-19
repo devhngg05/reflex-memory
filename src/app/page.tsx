@@ -1,48 +1,182 @@
+import { FadeInStagger, FadeInItem, InteractiveCard } from "@/components/ui/MotionPrimitives";
+import { T } from "@/lib/i18n";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Check, Flame, Sparkles, Timer, TrendingUp } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Compass,
+
+
+  Sparkles,
+  Timer,
+} from "lucide-react";
+import { HomePreferences, ProductShowcase } from "@/components/features/home/ProductShowcase";
+import { Badge } from "@/components/ui/Badge";
 import { Brand } from "@/components/ui/Brand";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/Card";
+
+const FEATURES = [
+  {
+    Icon: Sparkles,
+    badge: "AI Smart Cache",
+    badgeVariant: "sky" as const,
+    title: "Tự tạo đề từ tài liệu cá nhân",
+    description:
+      "Dán giáo trình hoặc tải tệp .txt / .md để AI tự động bóc tách chủ đề và sinh 10–50 câu trắc nghiệm kèm giải thích chi tiết, gắn dấu ấn tác giả của bạn.",
+  },
+  {
+    Icon: Timer,
+    badge: "60 Giây Bùng Nổ",
+    badgeVariant: "orange" as const,
+    title: "Đấu trường phản xạ & Combo x5",
+    description:
+      "Đo tốc độ phản xạ từng câu dưới 8 giây, tích lũy chuỗi Combo x2 / x3 / x5 và tranh tài trên Bảng xếp hạng Top 20 học viên xuất sắc mỗi tuần.",
+  },
+  {
+    Icon: Compass,
+    badge: "Hồ Sơ & Chòm Sao",
+    badgeVariant: "emerald" as const,
+    title: "Cây Tri Thức",
+    description:
+      "Trực quan hóa điểm mạnh — điểm hổng qua các nhánh kiến thức, duy trì chuỗi Streak lửa với Khiên bảo vệ và xây dựng hồ sơ học tập chuyên nghiệp.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 sm:px-10">
-      <header className="flex items-center justify-between gap-4 py-7">
-        <Brand />
-        <Link href="/login" className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold transition hover:border-violet-300 hover:text-violet-700">Đăng nhập</Link>
+    <div className="min-h-screen bg-background">
+      {/* Sticky Glass Header */}
+      <header className="sticky-header">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-10">
+          <Brand />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <HomePreferences />
+            <Link
+              href="/login"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:border-orange-300 dark:hover:border-orange-800 hover:text-primary"
+            >
+              <T message={"Đăng nhập"} />
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover"
+            >
+              <T message={"Đăng ký"} />
+            </Link>
+          </div>
+        </div>
       </header>
-      <main>
-        <section className="grid items-center gap-14 py-16 lg:grid-cols-[1.15fr_1fr] lg:py-24">
+
+      <main className="mx-auto w-full max-w-6xl px-4 sm:px-10">
+        {/* Hero Section */}
+        <section className="grid items-center gap-12 py-12 lg:grid-cols-[1.1fr_1fr] lg:py-20">
           <div>
-            <span className="eyebrow"><Sparkles size={14} aria-hidden="true" /> HỌC CHỦ ĐỘNG, NHỚ LÂU HƠN</span>
-            <h1 className="mt-7 text-5xl font-semibold leading-[1.12] tracking-tight sm:text-6xl">Hiểu sâu kiến thức.<br /><span className="text-violet-600">Bứt phá phản xạ.</span></h1>
-            <p className="mt-7 max-w-lg text-lg leading-8 text-slate-500">Ôn tập trắc nghiệm, thử sức trong đấu trường 60 giây và biến từng ngày học thành một bước tiến.</p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
-              <Link href="/register" className="button-primary">Bắt đầu học ngay <ArrowRight size={19} aria-hidden="true" /></Link>
-              <Link href="/login" className="px-2 py-3 text-sm font-semibold text-slate-600 hover:text-violet-700">Tôi đã có tài khoản</Link>
+            <Badge
+              variant="sky"
+              size="lg"
+              icon={<Sparkles size={13} />}
+              className="tracking-wide"
+            >
+              <T message={"HỌC CHỦ ĐỘNG · PHẢN XẠ NHANH HƠN MỖI NGÀY"} />
+            </Badge>
+
+            <h1 className="mt-6 text-4xl font-bold leading-[1.12] tracking-tight text-slate-900 dark:text-slate-100 sm:text-6xl">
+              <T message={"Hiểu sâu kiến thức."} />
+              <br />
+              <span className="text-primary"><T message={"Bứt phá phản xạ."} /></span>
+            </h1>
+
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg sm:leading-8">
+              <T message={"Nền tảng ôn luyện trắc nghiệm thông minh kết hợp AI tạo đề cá nhân hóa, Đấu trường 60 giây và Cây Tri Thức giúp bạn làm chủ kiến thức bền vững."} />
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <Link href="/register" className="button-primary">
+                <T message={"Đăng ký"} /> <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:border-orange-300 dark:hover:border-orange-800 hover:text-primary"
+              >
+                <T message={"Đăng nhập"} />
+              </Link>
             </div>
-            <p className="mt-6 flex items-center gap-2 text-sm text-slate-500"><Check size={16} className="text-emerald-600" aria-hidden="true" /> Bắt đầu nhỏ. Tiến bộ mỗi ngày.</p>
-          </div>
-          <div className="relative rounded-[2rem] border border-violet-100 bg-violet-50 p-7 sm:p-10">
-            <div className="mb-6 flex items-center justify-between text-xs font-semibold uppercase tracking-widest text-violet-500"><span>Hành trình của bạn</span><span className="rounded-full bg-white px-3 py-1.5">Học · Luyện · Tiến bộ</span></div>
-            <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-              <div className="flex items-center gap-3"><span className="rounded-xl bg-violet-100 p-3 text-violet-600"><BookOpen size={23} aria-hidden="true" /></span><div><p className="text-xs font-medium text-slate-400">BƯỚC 01</p><h2 className="mt-1 font-semibold">Nắm vững kiến thức</h2></div></div>
-              <p className="mt-5 text-sm leading-6 text-slate-500">Chia nhỏ nội dung. Luyện tập từng chủ đề. Hiểu rõ sau mỗi câu trả lời.</p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={16} className="text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+                <T message={"Miễn phí kho đề Official"} />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={16} className="text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+                <T message={"AI sinh câu hỏi từ ghi chú riêng"} />
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={16} className="text-emerald-600 dark:text-emerald-300" aria-hidden="true" />
+                <T message={"Lộ trình ôn tập 7 / 30 / 60 ngày"} />
+              </span>
             </div>
-            <div className="mx-5 h-6 border-l-2 border-dashed border-violet-200" />
-            <div className="flex items-center gap-4 rounded-2xl bg-slate-900 p-6 text-white shadow-sm"><Timer size={32} className="shrink-0 text-lime-300" aria-hidden="true" /><div><p className="text-xs font-medium text-slate-400">BƯỚC 02</p><h2 className="mt-1 font-semibold">60 giây để vượt lên chính mình</h2><p className="mt-2 text-sm text-slate-400">Nhanh hơn. Chính xác hơn.</p></div></div>
-            <div className="mx-5 h-6 border-l-2 border-dashed border-violet-200" />
-            <div className="flex items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50 p-5"><Flame size={25} className="text-orange-500" aria-hidden="true" /><p className="text-sm font-medium text-orange-900">BƯỚC 03 · Giữ lửa học tập mỗi ngày</p></div>
           </div>
+
+          <ProductShowcase />
         </section>
-        <section className="border-t border-slate-200 py-14">
-          <p className="eyebrow">MỘT NHỊP HỌC, NHIỀU BƯỚC TIẾN</p>
-          <div className="mt-8 grid gap-8 md:grid-cols-3">
-            {[{ Icon: BookOpen, title: "Ôn tập có trọng tâm", description: "Luyện trắc nghiệm theo từng chủ đề để hiểu chắc những điều bạn đang học." }, { Icon: Timer, title: "Rèn phản xạ 60 giây", description: "Thử thách tốc độ trả lời và độ chính xác trong mỗi lượt đấu trường." }, { Icon: TrendingUp, title: "Nhìn thấy tiến bộ", description: "Tích lũy XP, nâng cấp độ và duy trì chuỗi ngày học tập của riêng bạn." }].map(({ Icon, title, description }) => (
-              <article key={title}><Icon size={24} className="mb-5 text-violet-600" aria-hidden="true" /><h2 className="font-semibold">{title}</h2><p className="mt-3 text-sm leading-7 text-slate-500">{description}</p></article>
-            ))}
+
+        {/* Feature Cards Section */}
+        <section className="border-t border-slate-200/80 dark:border-slate-800/80 py-14 sm:py-18">
+          <div className="max-w-2xl">
+            <span className="eyebrow"><T message={"MỘT NHỊP HỌC · NHIỀU BƯỚC TIẾN"} /></span>
+            <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+              <T message={"Thiết kế tối ưu cho trí nhớ dài hạn và tốc độ làm bài"} />
+            </h2>
           </div>
+
+          <FadeInStagger className="mt-8 grid gap-6 md:grid-cols-3">
+            {FEATURES.map(({ Icon, badge, badgeVariant, title, description }) => (
+              <FadeInItem key={title}><InteractiveCard className="h-full rounded-xl"><Card className="flex h-full flex-col justify-between transition hover:border-orange-200 dark:hover:border-orange-800">
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary-tint text-primary">
+                      <Icon size={22} aria-hidden="true" />
+                    </span>
+                    <Badge variant={badgeVariant}>{badge}</Badge>
+                  </div>
+                  <CardTitle className="mt-4"><T message={title} /></CardTitle>
+                  <CardDescription className="mt-1"><T message={description} /></CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover"
+                  >
+                    <T message={"Đăng ký"} /> <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </CardContent>
+              </Card></InteractiveCard></FadeInItem>
+            ))}
+          </FadeInStagger>
         </section>
       </main>
-      <footer className="border-t border-slate-200 py-7 text-sm text-slate-400">Reflex Academy · Học vững, phản xạ nhanh.</footer>
+
+      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60 py-7">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-3 px-4 text-sm text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center sm:px-10">
+          <p><T message={"Reflex Memory · Học vững, phản xạ nhanh."} /></p>
+          <div className="flex items-center gap-4 text-xs font-medium">
+            <Link href="/login" className="hover:text-primary">
+              <T message={"Đăng nhập"} />
+            </Link>
+            <Link href="/register" className="hover:text-primary">
+              <T message={"Đăng ký"} />
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

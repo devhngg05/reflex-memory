@@ -1,32 +1,53 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getDb } from "@/db";
-import { user } from "@/db/schema";
 import { getAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api-error";
 
-/** Deduplicate only within one server render; never cache permissions across requests. */
-const currentUser = cache(async () => {
-  const requestHeaders = await headers();
-  const auth = await getAuth();
-  const session = await auth.api.getSession({
-    headers: requestHeaders,
-    query: { disableCookieCache: true, disableRefresh: true },
-  });
-  if (!session) return null;
+const MAX_RETRIES = 2;
+const RETRY_DELAYS_MS = [200, 500] as const;
 
-  const [currentUser] = await getDb().select().from(user)
-    .where(eq(user.id, session.user.id)).limit(1);
-  return currentUser ?? null;
+function transient(error: unknown, depth = 0): boolean {
+  if (depth > 5 || !error || typeof error !== "object") return false;
+  const detail = error as { name?: string; message?: string; code?: string; cause?: unknown; sourceError?: unknown };
+  return /TimeoutError|fetch failed|ECONNRESET|ETIMEDOUT/i
+    .test([detail.name, detail.message, detail.code].join(" ")) ||
+    transient(detail.cause, depth + 1) || transient(detail.sourceError, depth + 1);
+}
+
+const currentUser = cache(async (shell: boolean) => {
+  const requestHeaders = await headers();
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const auth = await getAuth();
+      const identity = await auth.api.getSession({ headers: requestHeaders, query: { disableCookieCache: !shell } });
+      if (!identity) return null;
+      return identity.user;
+    } catch (error) {
+      if (!transient(error)) return "unavailable" as const;
+      if (attempt >= MAX_RETRIES) return "unavailable" as const;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+    }
+  }
 });
 
 type GuardOptions = { api?: boolean };
 export async function requireUser(options: GuardOptions = {}) {
-  const user = await currentUser();
+  return checkedUser(false, options);
+}
+
+export function requireStudentShell() {
+  return checkedUser(true, {});
+}
+
+async function checkedUser(shell: boolean, options: GuardOptions) {
+  const user = await currentUser(shell);
+  if (user === "unavailable") {
+    if (options.api) throw new ApiError(503, "SESSION_UNAVAILABLE", "Tạm thời chưa thể xác thực phiên. Vui lòng thử lại.");
+    redirect("/session-unavailable");
+  }
   if (!user) {
     if (options.api) throw new ApiError(401, "UNAUTHORIZED", "Vui lòng đăng nhập.");
     redirect("/login");

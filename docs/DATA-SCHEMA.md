@@ -17,6 +17,7 @@ erDiagram
     user ||--o{ session : has
     user ||--o{ account : has
     user ||--o{ study_sets : creates
+    user ||--o{ site_settings : updates
     user ||--o{ roadmaps : plans
     user ||--o{ user_node_progress : tracks
     user ||--o{ attempt_logs : attempts
@@ -43,6 +44,12 @@ erDiagram
 | email | email | text UNIQUE |
 | emailVerified | email_verified | boolean, false |
 | image | image | text? |
+| coverImage | cover_image | text?; ảnh bìa hồ sơ |
+| bio | bio | text?; giới thiệu bản thân |
+| school | school | text?; trường / lớp / đơn vị |
+| major | major | text?; chuyên ngành / môn trọng tâm |
+| studyGoal | study_goal | text?; mục tiêu học tập |
+| targetScore | target_score | text?; điểm mục tiêu |
 | role | role | text, STUDENT; STUDENT / ADMIN |
 | status | status | text, ACTIVE; ACTIVE / BLOCKED |
 | xp | xp | integer, 0 |
@@ -99,7 +106,21 @@ Các trường token theo [core schema Better Auth](https://better-auth.com/docs
 | createdAt | created_at | timestamp, now() |
 | updatedAt | updated_at | timestamp, now() + ORM onUpdate |
 
-## 4. Nghiệp vụ (8 bảng)
+## 4. Nghiệp vụ & Cấu hình (9 bảng)
+
+### `site_settings` — export `siteSettings`
+
+| Thuộc tính TS | Cột SQL | Kiểu / mặc định |
+|---|---|---|
+| id | id | text PK, `'default'` |
+| siteName | site_name | text, `'Reflex Academy'` |
+| logoUrl | logo_url | text? |
+| faviconUrl | favicon_url | text? |
+| tagline | tagline | text?, `'Học vững, phản xạ nhanh'` |
+| updatedAt | updated_at | timestamp, now() + ORM onUpdate |
+| updatedBy | updated_by | text? FK → user.id (`ON DELETE SET NULL`) |
+
+`site_settings` lưu bản ghi cấu hình thương hiệu toàn cục (`id = 'default'`); xóa tài khoản quản trị viên chỉ đặt `updated_by = null`, không xóa cấu hình thương hiệu.
 
 ### `study_sets` — export `studySets`
 
@@ -218,6 +239,7 @@ Nộp bài dùng `user.dataVersion` và `lastSubmissionId` để compare-and-swa
 | idx_attempt_logs_user_created | attempt_logs (user_id, created_at) | btree |
 | idx_quiz_sessions_user_started | quiz_sessions (user_id, started_at) | btree |
 | idx_study_sets_source_hash | study_sets (source_hash) | btree; tra cứu cache AI |
+| idx_study_sets_creator | study_sets (creator_id) | btree; lọc và join tác giả bộ đề |
 | idx_knowledge_nodes_set | knowledge_nodes (set_id) | btree |
 | idx_questions_node | questions (node_id) | btree |
 | idx_question_reports_question | question_reports (question_id) | btree |
@@ -235,4 +257,4 @@ Ngoài ra mỗi bảng có PK index; email, session token và contentHash có UN
 - `npx drizzle-kit push`: đối chiếu và đồng bộ schema trực tiếp lên database. Lệnh này không đánh dấu migration SQL là đã chạy; không áp dụng lại migration khởi tạo lên database đã push nếu chưa baseline migration history.
 - Sau sửa schema: cập nhật tài liệu này, tạo migration và chạy `npx tsc --noEmit`.
 
-Schema hiện có 12 bảng: 4 bảng Better-Auth và 8 bảng nghiệp vụ, gồm `quiz_sessions`. Migration `0001_lovely_warbound.sql` chỉ thêm bảng/cột/index, đã đồng bộ lên Neon bằng Drizzle push. Dữ liệu attempt_logs cũ giữ mode daily, reflexScore 0 và FK phiên/câu hỏi null; không tự suy diễn điểm cũ. DATA-SCHEMA và API-CONTRACTS mô tả cùng implementation hiện tại.
+Schema hiện có 13 bảng: 4 bảng Better-Auth và 9 bảng nghiệp vụ/cấu hình (gồm `quiz_sessions` và `site_settings`), kèm các Drizzle `relations` giữa `studySets` ↔ `user`, `knowledgeNodes`, `questions` và `siteSettings`. Các migration `0001_lovely_warbound.sql` và `0002_cool_calypso.sql` chỉ thêm bảng/cột/index và đã đồng bộ lên Neon bằng Drizzle push. Dữ liệu attempt_logs cũ giữ mode daily, reflexScore 0 và FK phiên/câu hỏi null; không tự suy diễn điểm cũ. DATA-SCHEMA và API-CONTRACTS mô tả cùng implementation hiện tại.

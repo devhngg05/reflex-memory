@@ -1,11 +1,48 @@
 # Changelog
 
+## 2026-11-18
+
+- Hoàn thiện thương hiệu Reflex Memory trên UI, giữ tên Admin tùy chỉnh và schema hiện tại; bỏ kính linh vật, làm gọn menu tài khoản và bố cục Learn 8/2.
+- Trang chủ thêm chọn giao diện/ngôn ngữ và ba tab mô phỏng sản phẩm song ngữ.
+
+- Cache phiên năm phút, timeout theo HTTP request, thử lại khi Neon gián đoạn và kiểm tra quyền trực tiếp.
+- Giao diện sáng/tối, Be Vietnam Pro và JetBrains Mono, ngôn ngữ Việt/Anh, menu tài khoản thống nhất trên mọi kích thước.
+- Thẻ chọn thư viện và tạo đề AI, lưới chuyển câu bằng phím mũi tên và linh vật phản ứng theo con trỏ, thời gian và kết quả.
+
 Tất cả thay đổi đáng chú ý được ghi nhận ở đây.
 Format theo [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+- Reflex Memory: giao diện cam sáng/tối, 31 mốc Rank, tiến độ XP theo cấp, heatmap theo năm và ôn tập từng nhánh. Guard tách kiểm tra khung giao diện khỏi kiểm tra quyền truy cập dữ liệu.
+
+### Added
+- **Đại tu UI/UX Toàn hệ thống & Đồng bộ Điều hướng (Giai đoạn 5)**:
+  - Nâng cấp App Shell học viên (`src/app/(student)/layout.tsx`, `learn/layout.tsx`, `LearnHeader.tsx`, `XPBar.tsx`): thanh dính glassmorphism kèm menu điều hướng chính (*Kho học liệu*, *Tạo bộ đề*, *Đấu trường 60s*), cụm Gamification thu gọn, **User Profile Dropdown** (hỗ trợ mở nhanh `/admin` cho `ADMIN`) và menu di động tối ưu cho màn hình `< 360px`.
+  - Làm mới Trang chủ (`src/app/page.tsx`) và cụm Xác thực (`AuthShell.tsx`, `AuthForm.tsx`, `SignOutButton.tsx`) bằng bộ UI primitives mới kèm thẻ mô phỏng trực quan trải nghiệm Hồ sơ & Đấu trường.
+  - Chuẩn hóa không gian Luyện tập, Đấu trường & Thống kê: `QuizPlayer.tsx` (thanh tiến độ mượt, thẻ lựa chọn A–D sắc nét, tương thích selector E2E), `QuizResultReview.tsx`, refactor `ReportQuestionModal.tsx` sang `Modal.tsx`, nâng cấp `/api/arena/leaderboard` + `Leaderboard.tsx` hiển thị `Avatar` và `school`, làm mới `ComboRules.tsx`, `ArenaSetPicker.tsx` và `Dashboard.tsx`.
+  - Bổ sung trang lỗi chuẩn App Router: `src/app/not-found.tsx` (404 toàn cục), `src/app/(student)/learn/error.tsx` (Error Boundary vùng học tập) và đồng bộ `src/app/403/page.tsx`.
+- **Trang Tạo bộ đề trắc nghiệm kèm Thông tin Tác giả Học viên (Giai đoạn 4)**:
+  - Thêm `src/components/features/learn/StudentAuthorCard.tsx` hiển thị ảnh bìa mini, `Avatar`, trường/chuyên ngành, mục tiêu học tập, bảng 4 chỉ số cá nhân (Level, XP, Streak, Bộ đề đã tạo) và liên kết nhanh `/learn/profile` (hỗ trợ cả Server prop `profile` lẫn tự fetch client kèm skeleton).
+  - Nâng cấp `src/components/features/learn/CreateStudySetForm.tsx` theo bố cục Split-View 2 cột (`lg:grid-cols-[1.6fr_1fr]`) kèm sticky sidebar `StudentAuthorCard` + hộp **"Mẹo tạo đề chuẩn AI"**, bổ sung trường `description`, nút chèn tài liệu mẫu, nút đọc tệp `.txt` / `.md`, cài đặt thời gian làm bài (`15p/30p/45p/60p`) và mức độ câu hỏi (`Cơ bản` / `Vận dụng` / `Tổng hợp`).
+  - Tạo route chuyên biệt `src/app/(student)/learn/create/page.tsx` và nâng cấp `src/app/(student)/learn/page.tsx` + `LearnHub.tsx`; đồng bộ backend `POST /api/study-sets`, `study-service.ts`, `ai-service.ts` giữ tương thích ngược 100%.
+  - Bổ sung `title`, `isOfficial`, `author` trong `GET /api/quiz/[setId]` (`src/lib/quiz-service.ts`) và hiển thị huy hiệu tác giả trên `StudySetList.tsx`, `ArenaSetPicker.tsx` và màn hình làm bài `QuizPlayer.tsx`.
+- **Trang cá nhân Học viên (`/learn/profile`) & Đồng bộ Thương hiệu/Logo (Giai đoạn 3)**:
+  - Xây dựng bộ component `src/components/features/profile/`: `ImageUploadTrigger.tsx` (preview tức thì + tự động nén/resize ảnh bằng HTML5 Canvas trước khi gửi `POST /api/upload`), `ProfileHeader.tsx` (layout ảnh bìa + Avatar tròn đè mép + huy hiệu Level/Role + tag học tập + cụm chỉ số nhanh), `ProfileTabs.tsx` (3 tab: Tổng quan & Tiến độ học, Bộ đề của tôi, Chỉnh sửa thông tin đồng bộ `LearnHeader` qua `router.refresh()`) và `ProfilePageClient.tsx`.
+  - Tạo route `src/app/(student)/learn/profile/page.tsx` kế thừa khung `learn/layout.tsx`, bảo vệ bằng `requireUser()` bên dưới `Suspense` kèm skeleton loading và gắn liên kết Avatar/tên tại `LearnHeader.tsx`.
+  - Nâng cấp `src/components/ui/Brand.tsx`, `src/components/ui/Tabs.tsx`, `next.config.ts` và bổ sung tab thứ 4 **"Thương hiệu & Logo"** tại `src/components/features/admin/AdminDashboard.tsx` với tính năng tải logo (`type="logo"`), chỉnh sửa `siteName`/`tagline` và Live Preview theo thời gian thực.
+- **Database Schema, Better Auth & Backend APIs (Giai đoạn 2)**:
+  - Mở rộng `src/db/schema.ts` (migration `0002_cool_calypso.sql`, đã đồng bộ lên Neon): bổ sung 6 cột hồ sơ học tập trên bảng `user` (`coverImage`, `bio`, `school`, `major`, `studyGoal`, `targetScore`), tạo bảng `site_settings` lưu thương hiệu website, thêm index `idx_study_sets_creator` và khai báo Drizzle `relations`.
+  - Cập nhật `src/lib/auth.ts`, `src/lib/auth-client.ts`, `src/types/student.ts` và `src/types/admin.ts`: đồng bộ `user.additionalFields` cho cả Server/Client Session và bổ sung các kiểu `UserProfile`, `StudySetAuthor`, `SiteSettings`.
+  - Nâng cấp `src/lib/study-service.ts`, `src/lib/admin-service.ts` và thêm `src/lib/upload-service.ts`: join thông tin `author` cho bộ đề, triển khai `getStudentProfileWithStats`, `updateStudentProfile`, `getSiteSettings`, `updateSiteSettings` và lưu trữ ảnh linh hoạt (Vercel Blob / S3-R2 / local `public/uploads/`).
+  - Thêm và cập nhật các API Route Handlers: `GET/PATCH /api/user/profile`, `POST /api/upload`, `GET/PATCH /api/admin/settings` và bổ sung `author` trong `GET /api/study-sets`.
+- **Design System & UI Primitives (Giai đoạn 1)**:
+  - Nâng cấp `src/app/globals.css`: đồng bộ Design Tokens và `@theme inline` (`--background`, `--foreground`, `--surface`, `--primary` / hover / active / tint, `--success`, `--warning`, `--danger`, `--muted`, Geist Sans & Mono), chuẩn hóa `:focus-visible`, bổ sung `.sticky-header` / `.glass-header`, `.smooth-transition` và custom scrollbar (giữ nguyên toàn bộ `.admin-*`, `.button-primary`, `.form-*`, `.eyebrow`).
+  - Thêm `src/lib/utils.ts`: hàm `cn(...)` thuần TypeScript khử trùng lặp và giải quyết xung đột nhóm class Tailwind an toàn.
+  - Xây dựng bộ UI Primitives chuẩn TypeScript + WAI-ARIA trong `src/components/ui/`: `Button.tsx`, `Input.tsx`, `Textarea.tsx`, `Card.tsx` (`Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`), `Avatar.tsx`, `Modal.tsx` và `Badge.tsx`.
+
 ### Fixed
+- Khắc phục toàn bộ lỗi và cảnh báo ESLint (`react-hooks/set-state-in-effect` và `@typescript-eslint/no-unused-vars`) tại `SoundToggle.tsx` (dùng `useSyncExternalStore`), `StudySetList.tsx`, `QuizPlayer.tsx`, `Leaderboard.tsx` và `Dashboard.tsx` để `npm run lint` đạt 0 lỗi, 0 cảnh báo.
 - Khắc phục Insight `blocking-prerender-random` trên `/learn` và các route dùng chung auth: `getAuth()` chờ `connection()` trước khi khởi tạo Better-Auth; session guard và auth handler chờ kết quả async. Cập nhật kiểu suy luận client bằng `Awaited` để giữ các trường role/status.
 - Thêm boundary Suspense tại các trang Learn, Quiz, Arena, Dashboard và Admin để phần đọc auth/params không chặn điều hướng giữa các trang con. Giữ tiêu đề Learn, luật combo và liên kết thoát Arena ngoài vùng tải động; các fallback có nội dung rõ ràng và không dùng giá trị ngẫu nhiên.
 
@@ -66,3 +103,5 @@ Format theo [Keep a Changelog](https://keepachangelog.com/).
   - `docs/CHANGELOG.md` – Nhật ký thay đổi
 - Tạo `AGENTS.md` + `GEMINI.md` – Quy tắc nền tảng cho AI agents.
 - Tạo agent skills: `implement-feature`, `build-and-ship`.
+- Added optional Google OAuth and provider discovery with email/password fallback.
+- Learner interface: achievement preview, motion primitives, rank sidebar, weekly streak panel, daily activity heatmap and per-set cumulative growth.

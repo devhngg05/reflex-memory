@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n";
 import { Flame, ShieldCheck } from "lucide-react";
 
 interface StreakBadgeProps {
@@ -10,15 +11,16 @@ interface StreakBadgeProps {
 }
 
 export function StreakBadge({ count, freezeCount, showShield = true }: StreakBadgeProps) {
+  const { t } = useLanguage();
   return (
-    <div className="flex items-center gap-1 px-3 py-2 rounded-xl bg-white border border-slate-200">
-      <Flame size={16} className="text-orange-500" aria-hidden="true" />
-      <span className="text-sm font-semibold text-slate-700">{count}</span>
+    <div title={t("Chuỗi ngày học")} className="flex items-center gap-1">
+      <Flame size={16} className="text-orange-500 dark:text-orange-300" aria-hidden="true" />
+      <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{count}</span>
       {showShield && freezeCount > 0 && (
         <>
-          <div className="w-1 h-1 bg-slate-200 rounded-full" />
-          <ShieldCheck size={14} className="text-blue-500" aria-hidden="true" />
-          <span className="text-xs text-slate-500">{freezeCount}</span>
+          <div className="w-1 h-1 bg-slate-200 dark:bg-slate-800 rounded-full" />
+          <ShieldCheck size={14} className="text-orange-500 dark:text-orange-300" aria-hidden="true" />
+          <span className="text-xs text-slate-500 dark:text-slate-400">{freezeCount}</span>
         </>
       )}
     </div>

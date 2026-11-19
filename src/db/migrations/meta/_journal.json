@@ -15,6 +15,13 @@
       "when": 1794907050393,
       "tag": "0001_lovely_warbound",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794979481899,
+      "tag": "0002_cool_calypso",
+      "breakpoints": true
     }
   ]
 }

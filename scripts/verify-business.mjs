@@ -98,9 +98,10 @@ try {
   }
   const identities = [];
   for (let index = 0; index < emails.length; index++) {
-    const { response, data } = await request("/api/auth/sign-up/email", { method: "POST", body: { name: `Business Test ${index}`, email: emails[index], password: randomBytes(24).toString("base64url") } });
+    const password = randomBytes(24).toString("base64url");
+    const { response, data } = await request("/api/auth/sign-up/email", { method: "POST", body: { name: `Business Test ${index}`, email: emails[index], password } });
     assert.equal(response.status, 200, "Signup failed.");
-    identities.push({ id: data.user.id, cookie: response.headers.getSetCookie().find((value) => value.startsWith("better-auth.session_token=")).split(";")[0] });
+    identities.push({ email: emails[index], password, id: data.user.id, cookie: response.headers.getSetCookie().find((value) => value.startsWith("better-auth.session_token=")).split(";")[0] });
   }
   const [student, admin, other] = identities;
   for (const [path, method] of [["/api/admin/users", "GET"], ["/api/admin/users", "PATCH"], ["/api/admin/study-sets", "GET"], ["/api/admin/study-sets", "PATCH"], ["/api/admin/study-sets", "DELETE"], ["/api/admin/reports", "GET"], ["/api/admin/reports", "PATCH"]]) {
@@ -196,6 +197,11 @@ try {
   assert.equal(calls.length, 2);
   assert.equal((await request("/api/study-sets", { method: "POST", cookie: other.cookie, body: { title: "Cache after clone", sourceText: text } })).data.setId, clone.data.setId);
   console.log("PASS admin search/summary, block/unblock, admin self-lock prevention and zero-AI official cloning");
+
+  if (process.argv.includes("--browser")) {
+    const { verifyBrowser } = await import("../e2e-test.mjs");
+    await verifyBrowser({ base, student, admin, setId });
+  }
 
   const frozen = (await request(`/api/quiz/${setId}`, { cookie: student.cookie })).data;
   const firstQuestion = quizRow.questionSnapshot[0];

@@ -1,38 +1,73 @@
-import Link from "next/link";
-import { ArrowLeft, BookOpen, Flame, Timer } from "lucide-react";
-import type { ReactNode } from "react";
-import { Brand } from "@/components/ui/Brand";
+"use client";
 
-export function AuthShell({ title, description, children }: {
+import { useLanguage } from "@/lib/i18n";
+import Link from "next/link";
+import { ArrowLeft, BookOpen, Flame, Sparkles, Timer } from "lucide-react";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Brand } from "@/components/ui/Brand";
+import { Card } from "@/components/ui/Card";
+
+export function AuthShell({
+  title,
+  description,
+  children,
+}: {
   title: string;
   description: string;
   children: ReactNode;
 }) {
+  const { t } = useLanguage();
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 py-8 sm:px-10">
-      <Brand />
-      <div className="grid flex-1 items-center gap-16 py-12 lg:grid-cols-2">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-7 sm:px-10">
+      <div className="flex items-center justify-between gap-4">
+        <Brand />
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400 transition hover:text-primary"
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> {t("Về trang chủ")}
+        </Link>
+      </div>
+
+      <div className="grid flex-1 items-center gap-12 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <aside className="hidden lg:block">
-          <span className="eyebrow">MỖI NGÀY MỘT BƯỚC TIẾN</span>
-          <h2 className="mt-6 max-w-md text-5xl font-semibold leading-tight tracking-tight">
-            Kiến thức vững vàng.<br /><span className="text-violet-600">Phản xạ sẵn sàng.</span>
+          <Badge variant="sky" size="lg" icon={<Sparkles size={13} />}>
+            {t("MỖI NGÀY MỘT BƯỚC TIẾN")}
+          </Badge>
+
+          <h2 className="mt-6 max-w-md text-5xl font-bold leading-tight tracking-tight text-slate-900 dark:text-slate-100">
+            {t("Kiến thức vững vàng.")}
+            <br />
+            <span className="text-primary">{t("Phản xạ sẵn sàng.")}</span>
           </h2>
-          <p className="mt-6 max-w-sm leading-7 text-slate-500">Biến thời gian ôn tập thành hành trình chinh phục chính mình. Bắt đầu từ một câu hỏi hôm nay.</p>
-          <div className="mt-10 flex gap-3">
-            {[{ Icon: BookOpen, label: "Ôn tập" }, { Icon: Timer, label: "Phản xạ" }, { Icon: Flame, label: "Thói quen" }].map(({ Icon, label }) => (
-              <div key={label} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium">
-                <Icon size={18} className="text-violet-600" aria-hidden="true" />{label}
-              </div>
+
+
+          <div className="mt-9 grid max-w-md grid-cols-3 gap-3">
+            {[
+              { Icon: BookOpen, label: t("Ôn tập AI"), sub: t("10–50 câu/đề") },
+              { Icon: Timer, label: t("Đấu trường"), sub: "Combo ×5" },
+              { Icon: Flame, label: t("Streak lửa"), sub: t("Khiên bảo vệ") },
+            ].map(({ Icon, label, sub }) => (
+              <Card key={label} className="p-3.5">
+                <span className="inline-flex size-8 items-center justify-center rounded-xl bg-primary-tint text-primary">
+                  <Icon size={17} aria-hidden="true" />
+                </span>
+                <p className="mt-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100">{label}</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{sub}</p>
+              </Card>
             ))}
           </div>
         </aside>
-        <section className="mx-auto w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-10">
-          <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-500">{description}</p>
-          <div className="mt-8">{children}</div>
-        </section>
+
+        <Card className="mx-auto w-full max-w-md p-6 shadow-sm sm:p-9">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+            {t(title)}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{t(description)}</p>
+          <div className="mt-7">{children}</div>
+        </Card>
       </div>
-      <Link href="/" className="flex w-fit items-center gap-2 text-sm text-slate-500 hover:text-violet-700"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ</Link>
     </main>
   );
 }

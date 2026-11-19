@@ -1,14 +1,16 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n";
+
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export type TimerTone = "green" | "yellow" | "orange";
 
 const toneStyles: Record<TimerTone, { ring: string; text: string; label: string }> = {
-  green: { ring: "stroke-emerald-500", text: "text-emerald-600", label: "Nhạy" },
-  yellow: { ring: "stroke-amber-500", text: "text-amber-600", label: "Ổn" },
-  orange: { ring: "stroke-orange-500", text: "text-orange-600", label: "Chậm" },
+  green: { ring: "stroke-emerald-500", text: "text-emerald-600 dark:text-emerald-300", label: "Nhạy" },
+  yellow: { ring: "stroke-amber-500", text: "text-amber-600 dark:text-amber-300", label: "Ổn" },
+  orange: { ring: "stroke-orange-500", text: "text-orange-600 dark:text-orange-300", label: "Chậm" },
 };
 
 /** < 8s green, 8–12s yellow, > 12s orange — mirrors the server reflex scoring bands. */
@@ -27,6 +29,7 @@ const RADIUS = 26;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function QuestionTimer({ elapsedMs }: QuestionTimerProps) {
+  const { t } = useLanguage();
   const tone = toneForElapsed(elapsedMs);
   const seconds = elapsedMs / 1000;
   const progress = Math.min(1, seconds / 20);
@@ -49,13 +52,13 @@ export function QuestionTimer({ elapsedMs }: QuestionTimerProps) {
             strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
           />
         </svg>
-        <span className={`absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums ${styles.text}`}>
+        <span className={`absolute inset-0 flex items-center justify-center text-sm font-bold font-mono tabular-nums ${styles.text}`}>
           {seconds.toFixed(1)}
         </span>
       </div>
       <div className="hidden sm:block">
-        <p className={`text-sm font-semibold ${styles.text}`}>{styles.label}</p>
-        <p className="text-xs text-slate-500">{tone === "green" ? "≤ 8s → MASTERED" : tone === "yellow" ? "8–12s → GOOD" : "> 12s → SLOW"}</p>
+        <p className={`text-sm font-semibold ${styles.text}`}>{t(styles.label)}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{tone === "green" ? "≤ 8s → MASTERED" : tone === "yellow" ? "8–12s → GOOD" : "> 12s → SLOW"}</p>
       </div>
     </div>
   );
@@ -67,6 +70,7 @@ interface CountdownRingProps {
 }
 
 export function CountdownRing({ remainingMs, totalMs }: CountdownRingProps) {
+  const { t } = useLanguage();
   const ratio = totalMs > 0 ? Math.max(0, Math.min(1, remainingMs / totalMs)) : 0;
   const isCritical = remainingMs <= 3000;
   const seconds = Math.ceil(remainingMs / 1000);
@@ -74,20 +78,20 @@ export function CountdownRing({ remainingMs, totalMs }: CountdownRingProps) {
   return (
     <motion.div
       className={`flex items-center gap-2 rounded-xl px-3 py-2 font-mono text-lg font-bold tabular-nums ${
-        isCritical ? "bg-red-50 text-red-600" : "bg-white text-slate-800"
+        isCritical ? "bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-300" : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
       }`}
       animate={isCritical ? { scale: [1, 1.06, 1] } : { scale: 1 }}
       transition={isCritical ? { duration: 0.8, repeat: Infinity } : { duration: 0.2 }}
       role="timer"
       aria-live="off"
-      aria-label={`Còn ${seconds} giây`}
+      aria-label={t("Còn {0} giây", seconds)}
     >
       <span className="relative h-9 w-9">
         <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
           <circle cx="18" cy="18" r="15" fill="none" strokeWidth="3" className="stroke-slate-200" />
           <circle
             cx="18" cy="18" r="15" fill="none" strokeWidth="3" strokeLinecap="round"
-            className={isCritical ? "stroke-red-500" : "stroke-violet-500"}
+            className={isCritical ? "stroke-red-500" : "stroke-orange-500"}
             strokeDasharray={2 * Math.PI * 15}
             strokeDashoffset={2 * Math.PI * 15 * (1 - ratio)}
           />
@@ -104,6 +108,7 @@ interface ComboBadgeProps {
 }
 
 export function ComboBadge({ combo, show }: ComboBadgeProps) {
+  const { t } = useLanguage();
   const multiplier = combo >= 10 ? 5 : combo >= 5 ? 3 : combo >= 3 ? 2 : 1;
   const label = useMemo(() => `x${multiplier}`, [multiplier]);
 
@@ -116,10 +121,10 @@ export function ComboBadge({ combo, show }: ComboBadgeProps) {
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.8, opacity: 0 }}
           className={`rounded-xl px-3 py-2 text-sm font-bold ${
-            multiplier >= 5 ? "bg-fuchsia-100 text-fuchsia-700" : multiplier >= 3 ? "bg-orange-100 text-orange-700" : multiplier >= 2 ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"
+            multiplier >= 5 ? "bg-amber-100 text-amber-700" : multiplier >= 3 ? "bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300" : multiplier >= 2 ? "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300" : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
           }`}
         >
-          {label} · {combo} đúng
+          {label} · {combo} {t("đúng")}
         </motion.div>
       )}
     </AnimatePresence>

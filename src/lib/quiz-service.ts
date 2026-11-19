@@ -15,14 +15,25 @@ export const submissionSchema = z.object({
   }).strict()).min(1).max(50),
 }).strict();
 
-export async function startQuiz(userId: string, setId: string, mode: "daily" | "arena") {
+export async function startQuiz(userId: string, setId: string, mode: "daily" | "arena", nodeId?: string) {
   const set = await requireStudySet(userId, setId);
   if (set.status !== "READY") throw new ApiError(409, "SET_NOT_READY", "Bộ đề chưa sẵn sàng.");
   const db = getDb();
-  const rows = await db.select({ question: questions, orderIndex: knowledgeNodes.orderIndex })
-    .from(questions).innerJoin(knowledgeNodes, eq(questions.nodeId, knowledgeNodes.id))
-    .where(eq(knowledgeNodes.setId, setId)).orderBy(asc(knowledgeNodes.orderIndex)).limit(50);
+  const [rows, authorRows] = await Promise.all([
+    db.select({ question: questions, orderIndex: knowledgeNodes.orderIndex })
+      .from(questions).innerJoin(knowledgeNodes, eq(questions.nodeId, knowledgeNodes.id))
+      .where(and(eq(knowledgeNodes.setId, setId), nodeId ? eq(knowledgeNodes.id, nodeId) : undefined)).orderBy(asc(knowledgeNodes.orderIndex)).limit(50),
+    db.select({
+      id: user.id,
+      name: user.name,
+      image: user.image,
+      school: user.school,
+      xp: user.xp,
+      level: user.level,
+    }).from(user).where(eq(user.id, set.creatorId)).limit(1),
+  ]);
   if (!rows.length) throw new ApiError(409, "SET_NOT_READY", "Bộ đề chưa có câu hỏi.");
+  const authorRow = authorRows[0];
   const snapshot = rows.map(({ question }) => ({ id: question.id, nodeId: question.nodeId, questionText: question.questionText, options: question.options, correctAnswer: question.correctAnswer, explanation: question.explanation }));
   if (mode === "arena") {
     for (let index = snapshot.length - 1; index > 0; index--) {
@@ -41,7 +52,30 @@ export async function startQuiz(userId: string, setId: string, mode: "daily" | "
   await db.insert(quizSessions).values({ id, userId, setId, mode, questionSnapshot: snapshot, startedAt: new Date(startedAt), expiresAt: new Date(expiresAt) });
   const quizSessionToken = await createQuizSessionToken({ version: 1, sessionId: id, userId, setId, mode, startedAt, expiresAt });
   return {
-    setId, mode, startedAt: new Date(startedAt).toISOString(), expiresAt: new Date(expiresAt).toISOString(), quizSessionToken,
+    setId,
+    title: set.title,
+    isOfficial: set.isOfficial,
+    author: authorRow
+      ? {
+          id: authorRow.id,
+          name: authorRow.name,
+          image: authorRow.image,
+          school: authorRow.school,
+          xp: authorRow.xp,
+          level: authorRow.level,
+        }
+      : {
+          id: set.creatorId,
+          name: "Học viên Reflex",
+          image: null,
+          school: null,
+          xp: 0,
+          level: 1,
+        },
+    mode,
+    startedAt: new Date(startedAt).toISOString(),
+    expiresAt: new Date(expiresAt).toISOString(),
+    quizSessionToken,
     questions: snapshot.map(({ id, nodeId, questionText, options }) => ({ id, nodeId, questionText, options })),
   };
 }

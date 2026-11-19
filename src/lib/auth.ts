@@ -11,6 +11,8 @@ import { getDb } from "@/db";
 import { account, session, user, verification } from "@/db/schema";
 import { loginSchema, registerSchema } from "@/lib/auth-validation";
 
+export const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
 const authEnvSchema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol)),
@@ -23,7 +25,7 @@ export async function getAuth() {
 
   const env = authEnvSchema.safeParse({
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"),
     ADMIN_EMAIL: process.env.ADMIN_EMAIL,
   });
   if (!env.success) {
@@ -33,9 +35,23 @@ export async function getAuth() {
   const db = getDb();
 
   return betterAuth({
-    appName: "Reflex Academy",
+    appName: "Reflex Memory",
     baseURL: env.data.BETTER_AUTH_URL,
+    trustedOrigins: [
+      "http://localhost:3000",
+      process.env.BETTER_AUTH_URL,
+      process.env.NEXT_PUBLIC_APP_URL,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    ].filter((origin): origin is string => Boolean(origin)),
+    ...(hasGoogleOAuth ? { socialProviders: { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } } } : {}),
     secret: env.data.BETTER_AUTH_SECRET,
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google"],
+      },
+    },
+    onAPIError: { errorURL: "/login" },
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { user, session, account, verification },
@@ -46,11 +62,22 @@ export async function getAuth() {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
-    session: { cookieCache: { enabled: false } },
+    session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
     user: {
       additionalFields: {
         role: { type: ["STUDENT", "ADMIN"], defaultValue: "STUDENT", input: false },
         status: { type: ["ACTIVE", "BLOCKED"], defaultValue: "ACTIVE", input: false },
+        coverImage: { type: "string", required: false, input: false },
+        bio: { type: "string", required: false, input: false },
+        school: { type: "string", required: false, input: false },
+        major: { type: "string", required: false, input: false },
+        studyGoal: { type: "string", required: false, input: false },
+        targetScore: { type: "string", required: false, input: false },
+        xp: { type: "number", defaultValue: 0, input: false },
+        level: { type: "number", defaultValue: 1, input: false },
+        streakCount: { type: "number", defaultValue: 0, input: false },
+        streakFreezeCount: { type: "number", defaultValue: 1, input: false },
+        lastActiveDate: { type: "string", required: false, input: false },
       },
     },
     hooks: {

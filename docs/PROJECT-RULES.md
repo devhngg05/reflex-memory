@@ -59,3 +59,4 @@
 | `AI_GATEWAY_BASE_URL` | ✅ | LLM API base URL |
 | `GROQ_API_KEYS` | ✅ | Comma-separated API keys |
 | `ADMIN_EMAIL` | ✅ | Email tài khoản admin mặc định |
+| GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET | Optional | Google OAuth credentials (server only) |

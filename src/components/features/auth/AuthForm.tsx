@@ -1,11 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Eye, EyeOff, ArrowRight, LoaderCircle } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
+
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { authClient } from "@/lib/auth-client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import { getPostAuthPath } from "@/lib/auth-redirect";
 import { loginSchema, registerSchema } from "@/lib/auth-validation";
 
@@ -17,26 +22,54 @@ const messages: Record<string, string> = {
   TOO_MANY_REQUESTS: "Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.",
 };
 
-export function AuthForm({ mode, next, blocked = false }: {
+export function AuthForm({
+  mode,
+  next,
+  blocked = false,
+}: {
   mode: "login" | "register";
   next?: string;
   blocked?: boolean;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [error, setError] = useState(blocked ? messages.USER_BLOCKED : "");
   const [pending, setPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const isRegister = mode === "register";
+  const [googlePending, setGooglePending] = useState(false);
+  async function googleLogin() {
+    setGooglePending(true);
+    setError("");
+    try {
+      const response = await fetch("/api/auth/providers", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      if (!(await response.json()).googleEnabled) {
+        setError(t("Thêm GOOGLE_CLIENT_ID và GOOGLE_CLIENT_SECRET vào .env.local, rồi đăng ký http://localhost:3000/api/auth/callback/google trong Google Cloud Console."));
+        return;
+      }
+      const result = await signInWithGoogle(getPostAuthPath(next, "STUDENT"));
+      if (result.error) throw new Error();
+    } catch {
+      setError(t("Không thể hoàn tất yêu cầu. Vui lòng thử lại."));
+    } finally {
+      setGooglePending(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || googlePending) return;
     setError("");
     const form = new FormData(event.currentTarget);
-    const input = { email: form.get("email"), password: form.get("password"), name: form.get("name") };
+    const input = {
+      email: form.get("email"),
+      password: form.get("password"),
+      name: form.get("name"),
+    };
     const parsed = (isRegister ? registerSchema : loginSchema).safeParse(input);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Vui lòng kiểm tra thông tin.");
+      setError(parsed.error.issues[0]?.message ?? t("Vui lòng kiểm tra thông tin."));
       return;
     }
 
@@ -46,48 +79,128 @@ export function AuthForm({ mode, next, blocked = false }: {
         ? await authClient.signUp.email(registerSchema.parse(input))
         : await authClient.signIn.email(parsed.data);
       if (result.error) {
-        setError(messages[result.error.code ?? ""] ?? "Không thể hoàn tất yêu cầu. Vui lòng thử lại.");
+        setError(
+          messages[result.error.code ?? ""] ??
+            t("Không thể hoàn tất yêu cầu. Vui lòng thử lại."),
+        );
         return;
       }
       if (!result.data) {
-        setError("Không thể xác nhận phiên đăng nhập. Vui lòng thử lại.");
+        setError(t("Không thể xác nhận phiên đăng nhập. Vui lòng thử lại."));
         return;
       }
       router.replace(getPostAuthPath(next, result.data.user.role));
       router.refresh();
     } catch {
-      setError("Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.");
+      setError(t("Không thể kết nối. Vui lòng kiểm tra mạng và thử lại."));
     } finally {
       setPending(false);
     }
   }
 
-  const alternateHref = `${isRegister ? "/login" : "/register"}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+  const alternateHref = `${isRegister ? "/login" : "/register"}${
+    next ? `?next=${encodeURIComponent(next)}` : ""
+  }`;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" aria-busy={pending} aria-describedby={error ? "auth-error" : undefined}>
-      {isRegister && <div>
-        <label htmlFor="name" className="form-label">Tên của bạn</label>
-        <input id="name" name="name" autoComplete="name" placeholder="Nguyễn Minh Anh" required minLength={2} maxLength={80} disabled={pending} className="form-input" />
-      </div>}
-      <div>
-        <label htmlFor="email" className="form-label">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" placeholder="ban@example.com" required disabled={pending} className="form-input" />
-      </div>
-      <div>
-        <label htmlFor="password" className="form-label">Mật khẩu</label>
-        <div className="relative">
-          <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={isRegister ? "new-password" : "current-password"} placeholder={isRegister ? "Ít nhất 8 ký tự" : "Nhập mật khẩu của bạn"} required minLength={isRegister ? 8 : 1} maxLength={128} disabled={pending} className="form-input pr-12" />
-          <button type="button" onClick={() => setShowPassword(!showPassword)} disabled={pending} aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword} className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 hover:text-slate-700">
-            {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    <form
+      onSubmit={(event) => void handleSubmit(event)}
+      className="space-y-5"
+      aria-busy={pending}
+      aria-describedby={error ? "auth-error" : undefined}
+    >
+      <Button type="button" variant="secondary" fullWidth disabled={pending || googlePending} isLoading={googlePending} onClick={googleLogin}>
+        <svg aria-hidden="true" viewBox="0 0 48 48" width="20" height="20"><path fill="#4285F4" d="M44 24.5q0-2-.4-4H24v8h11.2q-.8 4-4.3 6.3l6.6 5Q44 34 44 24.5Z"/><path fill="#34A853" d="M24 45q8.4 0 13.5-5.2l-6.6-5q-3 2-6.9 2-8.4 0-11.5-8l-6.8 5.1Q11.6 45 24 45Z"/><path fill="#FBBC05" d="M12.5 28.8q-1.7-4.8 0-9.6L5.7 14Q1 24 5.7 33.9Z"/><path fill="#EA4335" d="M24 11.2q4.6 0 8 3.2l6-6Q32.5 3 24 3 11.6 3 5.7 14l6.8 5.2q3.1-8 11.5-8Z"/></svg>
+        {t("Tiếp tục với Google")}
+      </Button>
+      {isRegister && (
+        <Input
+          id="name"
+          name="name"
+          label={t("Tên của bạn")}
+          autoComplete="name"
+          placeholder={t("Nguyễn Minh Anh")}
+          required
+          minLength={2}
+          maxLength={80}
+          disabled={pending}
+          leftIcon={<User size={17} />}
+        />
+      )}
+
+      <Input
+        id="email"
+        name="email"
+        type="email"
+        label={t("Email")}
+        autoComplete="username"
+        placeholder="ban@example.com"
+        required
+        disabled={pending}
+        leftIcon={<Mail size={17} />}
+      />
+
+      <Input
+        id="password"
+        name="password"
+        type={showPassword ? "text" : "password"}
+        label={t("Mật khẩu")}
+        autoComplete={isRegister ? "new-password" : "current-password"}
+        placeholder={isRegister ? t("Ít nhất 8 ký tự") : t("Nhập mật khẩu của bạn")}
+        required
+        minLength={isRegister ? 8 : 1}
+        maxLength={128}
+        disabled={pending}
+        leftIcon={<Lock size={17} />}
+        rightIcon={
+          <button
+            type="button"
+            onClick={() => setShowPassword(!showPassword)}
+            disabled={pending}
+            aria-label={showPassword ? t("Ẩn mật khẩu") : t("Hiện mật khẩu")}
+            aria-pressed={showPassword}
+            className="inline-flex size-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300"
+          >
+            {showPassword ? (
+              <EyeOff size={17} aria-hidden="true" />
+            ) : (
+              <Eye size={17} aria-hidden="true" />
+            )}
           </button>
+        }
+      />
+
+      {error && (
+        <div id="auth-error">
+          <Alert
+            tone="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
         </div>
-      </div>
-      {error && <p id="auth-error" role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">{error}</p>}
-      <button type="submit" disabled={pending} className="button-primary w-full">
-        {pending ? <><LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Đang xử lý…</> : <>{isRegister ? "Tạo tài khoản" : "Đăng nhập"}<ArrowRight size={18} aria-hidden="true" /></>}
-      </button>
-      <p className="pt-2 text-center text-sm text-slate-500">{isRegister ? "Đã có tài khoản?" : "Chưa có tài khoản?"} <Link href={alternateHref} className="font-semibold text-violet-600 hover:text-violet-800">{isRegister ? "Đăng nhập" : "Đăng ký ngay"}</Link></p>
+      )}
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        fullWidth
+        isLoading={pending}
+        disabled={googlePending}
+        rightIcon={<ArrowRight size={18} />}
+      >
+        {pending ? t("Đang xử lý…") : isRegister ? t("Đăng ký") : t("Đăng nhập")}
+      </Button>
+
+      <p className="pt-1 text-center text-sm text-slate-500 dark:text-slate-400">
+        {isRegister ? t("Đã có tài khoản?") : t("Chưa có tài khoản?")}{" "}
+        <Link
+          href={alternateHref}
+          className="font-semibold text-primary hover:text-primary-hover"
+        >
+          {isRegister ? t("Đăng nhập") : t("Đăng ký")}
+        </Link>
+      </p>
     </form>
   );
 }

@@ -64,3 +64,6 @@ Both responses disable caching and exclude connection details.
 `neon deploy` provisions backend services; it does not host the Next.js frontend.
 For remote app hosting, configure `DATABASE_URL` as a server-side secret on that
 host, then deploy the Next.js app there.
+
+## Google OAuth (optional)
+Create a Web application OAuth 2.0 Client ID in Google Cloud Console. Add http://localhost:3000/api/auth/callback/google as an Authorized redirect URI. Put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.local and restart Next.js. Without both values, email/password remains available.

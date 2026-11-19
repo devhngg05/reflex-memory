@@ -24,11 +24,15 @@ src/
 │   │   └── register/page.tsx
 │   ├── (student)/           # Route Group – giao diện học viên
 │   │   ├── layout.tsx       # Server Layout: requireUser() trong Suspense
-│   │   └── learn/page.tsx   # /learn: requireUser() gần nơi đọc dữ liệu
+│   │   ├── learn/layout.tsx # App Shell học viên với sticky LearnHeader + menu điều hướng
+│   │   ├── learn/error.tsx  # Error boundary vùng /learn kèm nút thử lại
+│   │   ├── learn/page.tsx   # /learn: requireUser() gần nơi đọc dữ liệu
+│   │   ├── learn/create/page.tsx  # /learn/create: phòng soạn đề AI 2 cột kèm thẻ tác giả
+│   │   └── learn/profile/page.tsx # /learn/profile: hồ sơ học viên chuẩn Facebook
 │   ├── (admin)/             # Route Group – giao diện admin
 │   │   ├── layout.tsx       # Server Layout: requireAdmin() trong Suspense
 │   │   ├── admin/layout.tsx # /admin: server guard, sai role → /learn
-│   │   └── admin/page.tsx   # Dashboard 4 thẻ / 3 tab thao tác API thật
+│   │   └── admin/page.tsx   # Dashboard 4 thẻ / 4 tab thao tác API thật (gồm Thương hiệu & Logo)
 │   ├── api/
 │   │   ├── auth/[...all]/route.ts   # Better-Auth catch-all
 │   │   ├── study-sets/route.ts      # GET/POST tạo, cache hoặc clone Official
@@ -37,18 +41,22 @@ src/
 │   │   ├── analytics/[setId]/route.ts
 │   │   ├── arena/leaderboard/route.ts
 │   │   ├── reports/route.ts        # POST báo lỗi
-│   │   └── admin/                 # users, study-sets, reports
+│   │   ├── user/profile/route.ts   # GET/PATCH hồ sơ học viên + thống kê
+│   │   ├── upload/route.ts         # POST tải ảnh avatar / cover / logo (≤ 5MB)
+│   │   └── admin/                 # users, study-sets, reports, settings
 │   ├── layout.tsx           # Root layout
+│   ├── not-found.tsx        # Trang 404 toàn cục
 │   ├── 403/page.tsx         # Thông báo không đủ quyền
 │   └── page.tsx             # Landing / redirect
 ├── components/
-│   ├── ui/                  # Primitive UI components
+│   ├── ui/                  # Primitive UI components (Alert, Avatar, Badge, Brand, Button, Card, Input, Modal, Tabs, Textarea)
 │   └── features/            # Feature-specific components
 ├── db/
 │   ├── schema.ts            # Drizzle schema (single source of truth)
 │   ├── index.ts             # getDb() – typed Neon HTTP client, tạo trong request
 │   └── migrations/          # Drizzle migrations
 ├── lib/
+│   ├── utils.ts             # cn() – gộp class Tailwind an toàn thuần TypeScript
 │   ├── db.ts                # Re-export getDb() từ src/db/index.ts
 │   ├── auth.ts              # getAuth(): Better-Auth + Drizzle, tạo theo request
 │   ├── auth-client.ts       # Better-Auth client
@@ -56,9 +64,10 @@ src/
 │   ├── auth-redirect.ts     # Kiểm tra đường dẫn next nội bộ
 │   ├── ai-service.ts        # Groq key rotation / model fallback / SHA-256 / lưu câu hỏi
 │   ├── memory-engine.ts     # Điểm, combo, XP/level, streak, lịch ôn tập, token HMAC
-│   ├── study-service.ts     # Phân quyền bộ đề, cache và sao chép dữ liệu
+│   ├── study-service.ts     # Phân quyền bộ đề, join author, hồ sơ học viên, cache & sao chép
 │   ├── quiz-service.ts      # Phát hành quiz, snapshot, chấm điểm nguyên tử
-│   ├── admin-service.ts     # Summary / phân trang / biên tập học liệu
+│   ├── admin-service.ts     # Summary / phân trang / biên tập học liệu / site settings
+│   ├── upload-service.ts    # Kiểm tra chữ ký tệp ảnh & lưu trữ Blob / S3-R2 / local public/uploads
 │   ├── api.ts               # JSON, body/query Zod, Origin checks, bắt lỗi an toàn
 │   ├── api-error.ts         # ApiError dùng cho API và server guard
 │   └── session-guard.ts     # requireUser(), requireAdmin(): xác minh session + DB
@@ -91,13 +100,13 @@ Middleware chỉ áp dụng `/learn/:path*`, `/admin/:path*`; thiếu cookie chu
 
 Next.js 16 deprecated tên `middleware.ts` để chuyển sang `proxy.ts`; dự án giữ `src/middleware.ts` theo yêu cầu triển khai và tính tương thích Edge hiện tại. Không thêm `proxy.ts` song song. Middleware không import auth, Drizzle, DB driver hay thư viện auth.
 
-Vì `cacheComponents` đang bật, các bước đọc session nằm trong `<Suspense>`. `getAuth()` là hàm async, gọi `await connection()` từ `next/server` **trước khi** tạo DB client và khởi tạo Better-Auth để random context chỉ được tạo khi có request. Guard và auth route handler đều `await getAuth()`; client suy luận additional fields từ `Awaited<ReturnType<typeof getAuth>>`. Không giữ DB singleton với `AbortSignal` đã hết hạn. Cookie cache tắt; chỉ dùng React `cache()` trong một render, không `use cache` cho quyền truy cập.
+Vì `cacheComponents` đang bật, các bước đọc session nằm trong `<Suspense>`. `getAuth()` là hàm async, gọi `await connection()` từ `next/server` **trước khi** tạo DB client và khởi tạo Better-Auth để random context chỉ được tạo khi có request. Guard và auth route handler đều `await getAuth()`; client suy luận additional fields từ `Awaited<ReturnType<typeof getAuth>>`. Không giữ DB singleton với `AbortSignal` đã hết hạn. Cookie cache có chữ ký trong 5 phút. StudentLayout dùng cookie cache cho khung giao diện; guard tại trang dữ liệu, Admin và API gọi getSession với disableCookieCache để kiểm tra quyền hiện tại, không JOIN lại sau đó. Timeout 12 giây áp dụng cho từng HTTP fetch. Guard thử lại hai lần khi kết nối gián đoạn; chỉ dùng React `cache()` trong một render, không `use cache` cho quyền truy cập.
 
 Các trang `/learn`, `/learn/quiz/[setId]`, `/learn/arena`, `/learn/arena/[setId]`, `/learn/dashboard/[setId]` và `/admin` đặt guard cùng phần đọc params trong component async bên dưới Suspense của chính trang. Boundary ở layout không bao phủ điều hướng giữa các trang dùng chung layout. Tiêu đề Learn, luật combo và liên kết thoát Arena nằm ngoài boundary của dữ liệu động; các fallback hiển thị thông báo tải xác định.
 
 `getAuth()` cấu hình email/password, `drizzleAdapter` với bốn bảng auth và `transaction: false` phù hợp Neon HTTP. Hook tạo user quyết định ADMIN từ `ADMIN_EMAIL`; role/status không cho client ghi. Hook tạo session từ chối user không ACTIVE. `nextCookies()` hỗ trợ đồng bộ cookie khi gọi Better-Auth phía server.
 
-Các API mutation nghiệp vụ dùng Zod, kiểm tra Origin khi có header và không lộ lỗi driver/provider. Toàn bộ truy vấn dùng Drizzle query builder; `sql` chỉ dùng biểu thức/giá trị tham số trong INSERT SELECT có điều kiện, không ghép input vào raw SQL. `db.batch()` là transaction qua HTTP, không dùng interactive transaction/WebSocket. Lưu câu hỏi AI mở client mới sau khi model hoàn tất để không dùng lại AbortSignal 10 giây đã hết hạn.
+Các API mutation nghiệp vụ dùng Zod, kiểm tra Origin khi có header và không lộ lỗi driver/provider. Toàn bộ truy vấn dùng Drizzle query builder; `sql` chỉ dùng biểu thức/giá trị tham số trong INSERT SELECT có điều kiện, không ghép input vào raw SQL. `db.batch()` là transaction qua HTTP, không dùng interactive transaction/WebSocket. Lưu câu hỏi AI mở client mới sau khi model hoàn tất sau bước gọi dịch vụ bên ngoài.
 
 Quiz lưu snapshot và thời gian ở `quiz_sessions`, ký payload bằng HMAC SHA-256. Khi nộp, compare-and-swap trên user cùng marker riêng chặn replay và lost update giữa các phiên; tất cả cập nhật user/logs/progress/submittedAt chung transaction. Thứ tự câu và tổng thời gian được xác minh; thời gian riêng từng câu do client đo, không phải chứng cứ độc lập từ server.
 

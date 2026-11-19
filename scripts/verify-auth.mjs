@@ -125,9 +125,12 @@ try {
     assert.ok(!html.includes("NEXT_REDIRECT;"), `Unexpected redirect on ${path}`);
   }
 
-  await expectPage("/", "Bắt đầu học ngay");
+  await expectPage("/", "Đăng ký");
+  const discovery = await request("/api/auth/providers");
+  assert.equal(discovery.status, 200);
+  assert.deepEqual(await discovery.json(), { googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) });
   await expectPage("/login", "Đăng nhập");
-  await expectPage("/register", "Tạo tài khoản");
+  await expectPage("/register", "Đăng ký");
   await expectRedirect("/learn", "/login?next=%2Flearn");
   await expectRedirect("/admin/users?tab=active", "/login?next=%2Fadmin%2Fusers%3Ftab%3Dactive");
   for (const cookie of ["better-auth.session_token=forged", "__Secure-better-auth.session_token=forged"]) {
@@ -163,6 +166,9 @@ try {
   const signin = await request("/api/auth/sign-in/email", { body: { email: studentEmail.toUpperCase(), password } });
   assert.equal(signin.status, 200);
   const signinCookie = sessionCookie(signin);
+  const cacheCookies = signin.headers.getSetCookie().filter(value => /better-auth\.session_data/.test(value)).map(value => value.split(";")[0]);
+  assert.ok(cacheCookies.length, "Expected a signed session cache cookie.");
+  const browserCookie = [signinCookie, ...cacheCookies].join("; ");
   const current = await request("/api/auth/get-session", { cookie: signinCookie });
   assert.equal((await current.json()).user.id, student.id);
   const csrf = await request("/api/auth/sign-in/email", { body: { email: studentEmail, password }, origin: "https://untrusted.example" });
@@ -178,7 +184,7 @@ try {
   assert.equal(sessionsAfter.length, sessionsBefore.length);
   assert.ok(!blocked.headers.getSetCookie().some((value) => value.includes("session_token=")));
   await expectRedirect("/learn", "/login?error=blocked", studentCookie);
-  await expectRedirect("/admin", "/login?error=blocked", signinCookie);
+  await expectRedirect("/admin", "/login?error=blocked", browserCookie);
   await db.update(schema.user).set({ status: "ACTIVE" }).where(eq(schema.user.id, student.id));
   console.log("PASS BLOCKED: login rejected before session creation; existing sessions denied by fresh DB checks");
 
@@ -197,6 +203,7 @@ try {
   const signout = await request("/api/auth/sign-out", { body: {}, cookie: signinCookie });
   assert.equal(signout.status, 200);
   await expectRedirect("/learn", "/login", signinCookie);
+  await expectRedirect("/learn", "/login", browserCookie);
   const signedOutSession = await request("/api/auth/get-session", { cookie: signinCookie });
   assert.equal(await signedOutSession.json(), null);
   console.log("PASS expired sessions, sign-out and revoked-cookie rejection");

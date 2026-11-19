@@ -1,3 +1,4 @@
+import { relations } from "drizzle-orm";
 import {
   boolean,
   date,
@@ -21,6 +22,12 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  coverImage: text("cover_image"),
+  bio: text("bio"),
+  school: text("school"),
+  major: text("major"),
+  studyGoal: text("study_goal"),
+  targetScore: text("target_score"),
   role: text("role", { enum: ["STUDENT", "ADMIN"] }).default("STUDENT").notNull(),
   status: text("status", { enum: ["ACTIVE", "BLOCKED"] }).default("ACTIVE").notNull(),
   xp: integer("xp").default(0).notNull(),
@@ -32,6 +39,16 @@ export const user = pgTable("user", {
   lastSubmissionId: text("last_submission_id"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+export const siteSettings = pgTable("site_settings", {
+  id: text("id").primaryKey().default("default"),
+  siteName: text("site_name").default("Reflex Academy").notNull(),
+  logoUrl: text("logo_url"),
+  faviconUrl: text("favicon_url"),
+  tagline: text("tagline").default("Học vững, phản xạ nhanh"),
+  updatedAt: updatedAt(),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
 });
 
 export const session = pgTable("session", {
@@ -80,7 +97,10 @@ export const studySets = pgTable("study_sets", {
   isOfficial: boolean("is_official").default(false).notNull(),
   status: text("status").default("PENDING").notNull(),
   createdAt: createdAt(),
-}, (table) => [index("idx_study_sets_source_hash").on(table.sourceHash)]);
+}, (table) => [
+  index("idx_study_sets_source_hash").on(table.sourceHash),
+  index("idx_study_sets_creator").on(table.creatorId),
+]);
 
 export const knowledgeNodes = pgTable("knowledge_nodes", {
   id: id(),
@@ -165,3 +185,37 @@ export const questionReports = pgTable("question_reports", {
   status: text("status", { enum: ["OPEN", "RESOLVED", "DISMISSED"] }).default("OPEN").notNull(),
   createdAt: createdAt(),
 }, (table) => [index("idx_question_reports_question").on(table.questionId)]);
+
+export const userRelations = relations(user, ({ many }) => ({
+  studySets: many(studySets),
+}));
+
+export const studySetsRelations = relations(studySets, ({ one, many }) => ({
+  author: one(user, {
+    fields: [studySets.creatorId],
+    references: [user.id],
+  }),
+  nodes: many(knowledgeNodes),
+}));
+
+export const knowledgeNodesRelations = relations(knowledgeNodes, ({ one, many }) => ({
+  studySet: one(studySets, {
+    fields: [knowledgeNodes.setId],
+    references: [studySets.id],
+  }),
+  questions: many(questions),
+}));
+
+export const questionsRelations = relations(questions, ({ one }) => ({
+  node: one(knowledgeNodes, {
+    fields: [questions.nodeId],
+    references: [knowledgeNodes.id],
+  }),
+}));
+
+export const siteSettingsRelations = relations(siteSettings, ({ one }) => ({
+  editor: one(user, {
+    fields: [siteSettings.updatedBy],
+    references: [user.id],
+  }),
+}));

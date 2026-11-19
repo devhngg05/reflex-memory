@@ -1,23 +1,52 @@
 "use client";
 
+import { celebrate } from "@/components/ui/CelebrationOverlay";
+import { useLanguage } from "@/lib/i18n";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
-import { Flag, Loader2, Timer, Zap } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Flag,
+  GraduationCap,
+  Loader2,
+  Send,
+  Timer,
+  Zap,
+} from "lucide-react";
+import { AnimatedCounter } from "@/components/ui/MotionPrimitives";
 import { Mascot } from "@/components/Mascot";
 import type { Mood } from "@/components/Mascot";
 import { Alert } from "@/components/ui/Alert";
+import { Avatar } from "@/components/ui/Avatar";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { requestJson, toErrorMessage } from "@/lib/api-client";
 import { initAudioContext, playSound } from "@/lib/sound-fx";
 import { shouldPlayTickSound } from "@/lib/quiz-timer";
 import { getComboMilestone } from "@/lib/combo";
-import { ComboBadge, CountdownRing, QuestionTimer, toneForElapsed, useElapsed } from "@/components/features/quiz/QuizHud";
+import {
+  ComboBadge,
+  CountdownRing,
+  QuestionTimer,
+  toneForElapsed,
+  useElapsed,
+} from "@/components/features/quiz/QuizHud";
 import { ReportQuestionModal } from "@/components/features/quiz/ReportQuestionModal";
 import { QuizResultReview } from "@/components/features/quiz/QuizResultReview";
-import type { QuizAnswer, QuizSessionResponse, QuizSubmitResponse } from "@/types/student";
+import { cn } from "@/lib/utils";
+import type {
+  QuizAnswer,
+  QuizSessionResponse,
+  QuizSubmitResponse,
+} from "@/types/student";
 
 interface QuizPlayerProps {
+  nodeId?: string;
   setId: string;
   mode: "daily" | "arena";
 }
@@ -30,6 +59,7 @@ const KEY_HINTS = ["1 / A", "2 / B", "3 / C", "4 / D"] as const;
 const FAST_REFLEX_MS = 8_000;
 
 function choiceFromKey(key: string): number | null {
+  if (key.length !== 1) return null;
   const upper = key.toUpperCase();
   const numeric = upper.charCodeAt(0) - 49;
   if (numeric >= 0 && numeric <= 3) return numeric;
@@ -40,9 +70,9 @@ function choiceFromKey(key: string): number | null {
 /** Biểu cảm linh vật theo độ trễ phản xạ: xanh < 8s, vàng 8–12s, cam > 12s. */
 function moodForSpeed(elapsedMs: number): Mood {
   const tone = toneForElapsed(elapsedMs);
-  if (tone === "green") return "fast";
+  if (tone === "green") return "excited";
   if (tone === "yellow") return "thinking";
-  return "slow";
+  return "thinking";
 }
 
 function burst() {
@@ -50,17 +80,25 @@ function burst() {
 }
 
 /** Các câu đã trả lời liên tiếp từ câu 1 — server yêu cầu đúng thứ tự snapshot. */
-function orderedAnswers(questions: QuizSessionResponse["questions"], answers: Record<string, PendingAnswer>): QuizAnswer[] {
+function orderedAnswers(
+  questions: QuizSessionResponse["questions"],
+  answers: Record<string, PendingAnswer>,
+): QuizAnswer[] {
   const payload: QuizAnswer[] = [];
   for (const item of questions) {
     const answer = answers[item.id];
     if (!answer) break;
-    payload.push({ questionId: item.id, selectedIndex: answer.selectedIndex, responseTimeMs: answer.responseTimeMs });
+    payload.push({
+      questionId: item.id,
+      selectedIndex: answer.selectedIndex,
+      responseTimeMs: answer.responseTimeMs,
+    });
   }
   return payload;
 }
 
-export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
+export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [session, setSession] = useState<QuizSessionResponse | null>(null);
   const [answers, setAnswers] = useState<Record<string, PendingAnswer>>({});
@@ -71,6 +109,7 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [reportQuestionId, setReportQuestionId] = useState<string | null>(null);
+  const [reportNotice, setReportNotice] = useState("");
   const [error, setError] = useState("");
   const [remainingMs, setRemainingMs] = useState(0);
   const [result, setResult] = useState<QuizSubmitResponse | null>(null);
@@ -80,13 +119,40 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
   const expiresAt = useRef<number | null>(null);
   const lastTicked = useRef(-1);
   const submittingRef = useRef(false);
+  const answersRef = useRef(answers);
+  /** Auto-advance timer — xoá trước mỗi lần đặt lịch mới để tránh nhảy 2 câu. */
+  const autoAdvanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasAutoSubmittedRef = useRef(false);
+
+  const clearPendingTimers = useCallback(() => {
+    if (autoAdvanceTimerRef.current !== null) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    if (autoSubmitTimerRef.current !== null) {
+      clearTimeout(autoSubmitTimerRef.current);
+      autoSubmitTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  // Dọn cả hai timer khi component unmount.
+  useEffect(() => {
+    return clearPendingTimers;
+  }, [clearPendingTimers]);
 
   const isArena = mode === "arena";
   const total = session?.questions.length ?? 0;
   const question = session?.questions[index];
+  const clearMessage = useCallback(() => setMessage(undefined), []);
   const answeredCount = Object.keys(answers).length;
+  const progressPercent = total > 0 ? Math.round((answeredCount / total) * 100) : 0;
   const elapsedMs = useElapsed(questionStart, result === null);
-  const level = result?.level ?? 1;
+  const level = result?.level ?? session?.learner.level ?? 1;
   /** Khóa phím tắt + nút chọn khi đang nộp, khi modal báo lỗi mở hoặc khi đã có kết quả. */
   const isLocked = submitting || reportQuestionId !== null || result !== null;
 
@@ -94,25 +160,88 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
     const controller = new AbortController();
     async function load() {
       try {
-        // AudioContext phải được tạo trong ngữ cảnh trang; lượt click đầu tiên sẽ resume.
         initAudioContext();
-        const data = await requestJson<QuizSessionResponse>(`/api/quiz/${setId}?mode=${mode}`, { signal: controller.signal });
+        const data = await requestJson<QuizSessionResponse>(
+          `/api/quiz/${setId}?mode=${mode}${nodeId ? "&nodeId=" + encodeURIComponent(nodeId) : ""}`,
+          { signal: controller.signal },
+        );
         if (controller.signal.aborted) return;
         setSession(data);
         expiresAt.current = Date.parse(data.expiresAt);
         setRemainingMs(Math.max(0, expiresAt.current - Date.now()));
         setQuestionStart(Date.now());
       } catch (err) {
-        if (!controller.signal.aborted) setError(toErrorMessage(err, "Không thể tải bài."));
+        if (!controller.signal.aborted) {
+          setError(toErrorMessage(err, "Không thể tải bài."));
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
     return () => controller.abort();
-  }, [setId, mode]);
+  }, [setId, mode, nodeId]);
 
-  // Đồng hồ tổng của phiên: arena 60s, daily 30 phút. Tích tắc ở giây cuối.
+  const goTo = useCallback(
+    (next: number) => {
+      if (hasAutoSubmittedRef.current || submittingRef.current) return;
+      if (next === index || next < 0 || next >= total || (isArena && next > answeredCount)) return;
+      // Huỷ auto-advance khi người dùng bấm chuyển câu thủ công.
+      if (autoAdvanceTimerRef.current !== null) {
+        clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+      setIndex(Math.max(0, Math.min(total - 1, next)));
+      setMood("thinking");
+      setMessage(undefined);
+      setQuestionStart(Date.now());
+    },
+    [total, index, isArena, answeredCount],
+  );
+
+  const submit = useCallback(
+    async (nextAnswers: Record<string, PendingAnswer>) => {
+      clearPendingTimers();
+      if (!session || submittingRef.current) return;
+      const payload = orderedAnswers(session.questions, nextAnswers);
+      submittingRef.current = true;
+      setSubmitting(true);
+      setError("");
+      try {
+        const data = await requestJson<QuizSubmitResponse>("/api/attempts/submit", {
+          method: "POST",
+          body: { quizSessionToken: session.quizSessionToken, answers: payload },
+        });
+        celebrate(session.learner, data);
+        setResult(data);
+        router.refresh();
+        setMood("happy");
+        setStreak(0);
+        if (
+          data.results.some(
+            (item) => item.isCorrect && item.responseTimeMs < FAST_REFLEX_MS,
+          )
+        ) {
+          burst();
+        }
+        if (data.maxCombo >= 3) {
+          playSound(
+            "combo",
+            data.maxCombo >= 10 ? 5 : data.maxCombo >= 5 ? 3 : 2,
+          );
+        }
+      } catch (err) {
+        setError(toErrorMessage(err, "Không thể nộp bài. Vui lòng thử lại."));
+        submittingRef.current = false;
+        hasAutoSubmittedRef.current = false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [router, session, clearPendingTimers],
+  );
+
+  // Đồng hồ tổng của phiên: arena 60s, daily 30 phút. Tích tắc ở giây cuối và tự nộp khi hết giờ Arena.
   useEffect(() => {
     if (!session || result) return;
     const timer = window.setInterval(() => {
@@ -123,60 +252,43 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
         lastTicked.current = sec;
         playSound("tick");
       }
+      if (isArena && left === 0 && !submittingRef.current) {
+        window.clearInterval(timer);
+        const payload = orderedAnswers(session.questions, answersRef.current);
+        if (!payload.length) {
+          setError(
+            "Hết 60 giây mà chưa trả lời câu nào. Hãy vào lại Đấu trường và thử nhanh hơn!",
+          );
+          return;
+        }
+        void submit(answersRef.current);
+      }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [session, result]);
-
-  const goTo = useCallback(
-    (next: number) => {
-      setIndex(Math.max(0, Math.min(total - 1, next)));
-      setMood("thinking");
-      setMessage(undefined);
-      setQuestionStart(Date.now());
-    },
-    [total]
-  );
-
-  const submit = useCallback(
-    async (payload: QuizAnswer[]) => {
-      if (!session || submittingRef.current) return;
-      submittingRef.current = true;
-      setSubmitting(true);
-      setError("");
-      try {
-        const data = await requestJson<QuizSubmitResponse>("/api/attempts/submit", {
-          method: "POST",
-          body: { quizSessionToken: session.quizSessionToken, answers: payload },
-        });
-        setResult(data);
-        setMood("celebrate");
-        setStreak(0); // Reset streak dự phóng khi nộp (server dùng giá trị thực).
-        if (data.results.some((item) => item.isCorrect && item.responseTimeMs < FAST_REFLEX_MS)) burst();
-        if (data.maxCombo >= 3) playSound("combo", data.maxCombo >= 10 ? 5 : data.maxCombo >= 5 ? 3 : 2);
-      } catch (err) {
-        setError(toErrorMessage(err, "Không thể nộp bài. Vui lòng thử lại."));
-        submittingRef.current = false;
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [session]
-  );
+  }, [session, result, isArena, submit]);
 
   const choose = useCallback(
     (choice: number) => {
-      if (!question || isLocked) return;
-      const responseTimeMs = Math.min(1_800_000, Math.max(50, Date.now() - questionStart));
-      setAnswers((prev) => ({ ...prev, [question.id]: { selectedIndex: choice, responseTimeMs } }));
+      if (!session || !question || isLocked || submittingRef.current || hasAutoSubmittedRef.current) return;
+      const responseTimeMs = Math.min(
+        1_800_000,
+        Math.max(50, Date.now() - questionStart),
+      );
+      const nextAnswers = {
+        ...answersRef.current,
+        [question.id]: { selectedIndex: choice, responseTimeMs },
+      };
+      answersRef.current = nextAnswers;
+      setAnswers(nextAnswers);
+      const answeredCount = Object.keys(nextAnswers).length;
 
       const fast = responseTimeMs < FAST_REFLEX_MS;
       playSound("select");
-      // Đổi biểu cảm linh vật tức thì theo tốc độ phản xạ của câu vừa chọn.
       setMood(moodForSpeed(responseTimeMs));
-      setMessage(fast ? "Phản xạ tốt!" : responseTimeMs <= 12_000 ? "Ổn định" : "Chậm rồi…");
+      setMessage(
+        fast ? "Phản xạ tốt!" : responseTimeMs <= 12_000 ? "Ổn định" : "Chậm rồi…",
+      );
 
-      // Arena: server không trả đáp án đúng khi đang làm, nên HUD chỉ dự phóng
-      // chuỗi theo tốc độ trả lời (< 8s). Combo thật do server chấm khi nộp bài.
       if (isArena) {
         const nextStreak = fast ? streak + 1 : 0;
         setStreak(nextStreak);
@@ -185,37 +297,51 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
         }
       }
 
-      // Arena trả lời liên hoàn: tự sang câu kế tiếp, không cần bấm "Sau".
-      if (isArena && index < total - 1) {
-        const nextIndex = index + 1;
-        window.setTimeout(() => {
-          setIndex(nextIndex);
-          setQuestionStart(Date.now());
-        }, 150);
+      clearPendingTimers();
+      if (answeredCount === session.questions.length) {
+        if (!hasAutoSubmittedRef.current && !submitting) {
+          hasAutoSubmittedRef.current = true;
+          autoSubmitTimerRef.current = setTimeout(() => {
+            autoSubmitTimerRef.current = null;
+            void submit(nextAnswers);
+          }, 350);
+        }
+        return;
       }
-    },
-    [question, isLocked, questionStart, isArena, index, total, streak]
-  );
 
-  // Hết 60 giây ở Đấu trường → tự nộp các câu đã trả lời liên tiếp.
-  useEffect(() => {
-    if (!session || !isArena || result || submittingRef.current) return;
-    if (remainingMs > 0) return;
-    const payload = orderedAnswers(session.questions, answers);
-    if (!payload.length) {
-      setError("Hết 60 giây mà chưa trả lời câu nào. Hãy vào lại Đấu trường và thử nhanh hơn!");
-      return;
-    }
-    void submit(payload);
-  }, [session, isArena, result, remainingMs, answers, submit]);
+      const nextIndex = index === total - 1
+        ? session.questions.findIndex((item) => !nextAnswers[item.id])
+        : index + 1;
+      autoAdvanceTimerRef.current = setTimeout(() => {
+        autoAdvanceTimerRef.current = null;
+        setIndex(nextIndex);
+        setMood("thinking");
+        setMessage(undefined);
+        setQuestionStart(Date.now());
+      }, 300);
+    },
+    [session, question, isLocked, questionStart, isArena, index, total, streak, submitting, submit, clearPendingTimers],
+  );
 
   // Phím tắt 1–4 và A–D; tự khóa khi modal báo lỗi mở hoặc đang nộp bài.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isLocked) return;
+      if (isLocked || !question || event.repeat || event.defaultPrevented) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
-      if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (["ArrowLeft", "<", "ArrowRight", ">"].includes(event.key)) {
+        event.preventDefault();
+        goTo(index + (event.key === "ArrowLeft" || event.key === "<" ? -1 : 1));
+        return;
+      }
       const choice = choiceFromKey(event.key);
       if (choice === null) return;
       event.preventDefault();
@@ -223,39 +349,56 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [choose, isLocked]);
+  }, [choose, goTo, index, isLocked, question]);
 
   async function handleSubmit() {
+    clearPendingTimers();
     if (!session || isLocked || answeredCount === 0) return;
     if (!isArena && answeredCount !== total) {
-      setError(`Còn ${total - answeredCount} câu chưa trả lời. Hãy hoàn thành tất cả trước khi nộp bài.`);
+      setError(
+        t("Còn {0} câu chưa trả lời. Hãy hoàn thành tất cả trước khi nộp bài.", total - answeredCount),
+      );
       return;
     }
-    // Server chấm theo đúng thứ tự snapshot và từ chối câu trả lời bị hở,
-    // nên chỉ gửi chuỗi câu đã trả lời liên tiếp — không bao giờ tự điền option A.
-    const ans = orderedAnswers(session.questions, answers);
+    const ans = orderedAnswers(session.questions, answersRef.current);
     if (!ans.length) {
-      setError("Bạn chưa trả lời câu nào. Hãy chọn đáp án trước khi nộp bài.");
+      setError(t("Bạn chưa trả lời câu nào. Hãy chọn đáp án trước khi nộp bài."));
       return;
     }
-    await submit(ans);
+    await submit(answersRef.current);
   }
 
   if (loading) {
     return (
-      <div role="status" className="flex items-center justify-center gap-3 py-16 text-slate-500">
-        <Loader2 size={20} className="animate-spin text-violet-600" aria-hidden="true" /> Đang tải bài luyện…
-      </div>
+      <Card role="status" className="flex items-center justify-center gap-3 py-16 text-slate-500 dark:text-slate-400">
+        <Loader2 size={20} className="animate-spin text-primary" aria-hidden="true" />
+        {t("Đang tải bài luyện…")}
+      </Card>
     );
   }
 
   if (!session || !question) {
-    return <Alert tone="error" message={error || "Không thể tải bài."} onDismiss={() => router.push("/learn")} />;
+    return (
+      <Alert
+        tone="error"
+        message={error || t("Không thể tải bài.")}
+        onDismiss={() => router.push("/learn")}
+      />
+    );
   }
 
   if (result) {
     return (
       <>
+        {reportNotice && (
+          <div className="mb-4">
+            <Alert
+              tone="success"
+              message={reportNotice}
+              onDismiss={() => setReportNotice("")}
+            />
+          </div>
+        )}
         <QuizResultReview
           session={session}
           result={result}
@@ -263,126 +406,303 @@ export function QuizPlayer({ setId, mode }: QuizPlayerProps) {
           onReport={(questionId) => setReportQuestionId(questionId)}
           onFinish={() => router.push(`/learn/dashboard/${setId}`)}
         />
-        <AnimatePresence>
-          {reportQuestionId && (
-            <ReportQuestionModal
-              questionId={reportQuestionId}
-              onClose={() => setReportQuestionId(null)}
-              onReported={() => setReportQuestionId(null)}
-            />
-          )}
-        </AnimatePresence>
+        {reportQuestionId && (
+          <ReportQuestionModal
+            questionId={reportQuestionId}
+            onClose={() => setReportQuestionId(null)}
+            onReported={(msg) => {
+              setReportQuestionId(null);
+              setReportNotice(msg);
+            }}
+          />
+        )}
       </>
     );
   }
 
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {error && <Alert tone="error" message={error} onDismiss={() => setError("")} />}
+      {reportNotice && (
+        <Alert
+          tone="success"
+          message={reportNotice}
+          onDismiss={() => setReportNotice("")}
+        />
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-4">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium text-slate-600">Câu {index + 1} / {total}</span>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
-            <Zap size={13} aria-hidden="true" /> {answeredCount} đã trả lời
-          </span>
-          {isArena && <ComboBadge combo={streak} show={streak > 0} />}
-        </div>
-        <div className="flex items-center gap-4">
-          <QuestionTimer elapsedMs={elapsedMs} />
-          {isArena && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-600">
-              <Timer size={14} aria-hidden="true" /> 60s
-            </span>
+      {/* Study Set & Author Header */}
+      {(session.title || session.author) && (
+        <Card className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={isArena ? "orange" : "sky"} size="sm">
+                {isArena ? t("Đấu trường 60s") : t("Luyện tập hằng ngày")}
+              </Badge>
+              {session.isOfficial && (
+                <Badge variant="emerald" size="sm">
+                  {t("Official")}
+                </Badge>
+              )}
+            </div>
+            {session.title && (
+              <h1 className="mt-1.5 truncate text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">
+                {session.title}
+              </h1>
+            )}
+          </div>
+
+          {session.author && (
+            <div className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-800/80 px-3 py-2 sm:self-auto">
+              <Avatar
+                image={session.author.image}
+                name={session.author.name}
+                size="sm"
+              />
+              <div className="min-w-0 leading-tight">
+                <p className="text-[11px] font-medium text-slate-400">{t("Tác giả bộ đề")}</p>
+                <p className="max-w-[160px] truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  {session.author.name}
+                </p>
+                {session.author.school && (
+                  <p className="mt-0.5 flex max-w-[180px] items-center gap-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    <GraduationCap size={11} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">{session.author.school}</span>
+                  </p>
+                )}
+              </div>
+            </div>
           )}
-          <CountdownRing remainingMs={remainingMs} totalMs={isArena ? 60_000 : 30 * 60_000} />
-        </div>
-      </div>
+        </Card>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-[160px_1fr]">
-        <div className="flex justify-center lg:justify-start">
-          <Mascot level={level} mood={mood} message={message} onMessageDone={() => setMessage(undefined)} />
+      {/* Live HUD + Smooth Progress Bar */}
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              {t("Câu")} {index + 1} <span className="font-normal text-slate-400">/ {total}</span>
+            </span>
+            <Badge variant="slate" icon={<Zap size={12} className="text-primary" />}>
+              <AnimatedCounter value={answeredCount}/>/{total} {t("đã chọn")}
+            </Badge>
+            {isArena && <ComboBadge combo={streak} show={streak > 0} />}
+          </div>
+
+          <div className="flex items-center gap-3.5">
+            <QuestionTimer elapsedMs={elapsedMs} />
+            {isArena && (
+              <Badge variant="sky" size="sm" icon={<Timer size={12} />}>
+                60s
+              </Badge>
+            )}
+            <CountdownRing
+              remainingMs={remainingMs}
+              totalMs={isArena ? 60_000 : 30 * 60_000}
+            />
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="mb-6 text-lg font-semibold leading-relaxed text-slate-900">{question.questionText}</h2>
-          <ul className="space-y-2.5">
+        <div
+          role="progressbar"
+          aria-label={t("Tiến độ hoàn thành bài làm")}
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-1.5 w-full bg-slate-100 dark:bg-slate-800"
+        >
+          <div
+            className="h-full bg-linear-to-r from-orange-500 to-primary transition-all duration-300 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+      </Card>
+
+      {/* Mascot + Question Card */}
+      <div className="grid gap-5 md:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="flex justify-center self-center">
+          <Mascot streak={session?.learner.streak}
+            level={level}
+            size={160}
+            mood={remainingMs <= 5000 || elapsedMs > 12_000 ? "urgent" : message ? mood : "thinking"}
+            message={message}
+            onMessageDone={clearMessage}
+          />
+        </div>
+
+        <Card className="p-5 sm:p-7">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-400">
+            <span className="font-semibold uppercase tracking-wider text-primary">
+              {t("Câu hỏi")} {index + 1}
+            </span>
+            <span>{t("Chọn 1 đáp án đúng nhất")}</span>
+          </div>
+
+          <h2 className="mb-6 text-base font-semibold leading-relaxed text-slate-900 dark:text-slate-100 sm:text-lg">
+            {question.questionText}
+          </h2>
+
+          <ul className="space-y-3">
             {question.options.map((option, optionIndex) => {
               const selected = answers[question.id]?.selectedIndex === optionIndex;
               return (
                 <li key={optionIndex}>
                   <button
                     type="button"
+                    data-option={optionIndex}
                     onClick={() => choose(optionIndex)}
                     disabled={isLocked}
                     aria-pressed={selected}
-                    className={`flex w-full items-start gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition disabled:opacity-70 ${
+                    className={cn(
+                      "option-btn group flex w-full items-start gap-3.5 rounded-2xl border px-4 py-3.5 text-left text-sm font-medium transition-all duration-150 disabled:opacity-70",
                       selected
-                        ? "border-2 border-violet-600 bg-violet-50 text-violet-900"
-                        : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50/40"
-                    }`}
+                        ? "border-2 border-primary bg-primary-tint text-slate-900 dark:text-slate-100 shadow-2xs"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-orange-300 dark:hover:border-orange-800 hover:bg-primary-tint/40",
+                    )}
                   >
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                        selected ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-600"
-                      }`}
+                      className={cn(
+                        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition-colors",
+                        selected
+                          ? "bg-primary text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:bg-orange-100 dark:group-hover:bg-orange-950 group-hover:text-primary",
+                      )}
                       aria-hidden="true"
                     >
                       {LETTERS[optionIndex]}
                     </span>
-                    <span className="flex-1">{option}</span>
-                    <kbd className="hidden shrink-0 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 sm:inline">
-                      {KEY_HINTS[optionIndex]}
-                    </kbd>
+
+                    <span className="flex-1 leading-relaxed">{option}</span>
+
+                    <span className="flex shrink-0 items-center gap-2">
+                      {selected && (
+                        <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary/15 text-primary">
+                          <Check size={13} aria-hidden="true" />
+                        </span>
+                      )}
+                      <kbd className="hidden rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-400 sm:inline">
+                        {KEY_HINTS[optionIndex]}
+                      </kbd>
+                    </span>
                   </button>
                 </li>
               );
             })}
           </ul>
-          <p className="mt-4 text-xs text-slate-500">
-            Phím tắt: <kbd className="rounded border border-slate-200 px-1">1–4</kbd> hoặc{" "}
-            <kbd className="rounded border border-slate-200 px-1">A–D</kbd>
-          </p>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-500 dark:text-slate-400">
+            <p>
+              {t("Chọn đáp án để tự động chuyển câu · Tự động nộp khi đủ câu · Phím tắt:")}{" "}
+              <kbd className="rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
+                1–4
+              </kbd>{" "}
+              {t("hoặc")}{" "}
+              <kbd className="rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
+                A–D
+              </kbd>
+            </p>
+            <p className="flex items-center gap-1">{t("Chuyển câu")} <kbd className="font-mono">&lt;</kbd> <kbd className="font-mono">&gt;</kbd></p>
+            <p className="text-slate-400">{t("Trả lời < 8 giây đạt mức Phản xạ xuất sắc")}</p>
+          </div>
+        </Card>
+      </div>
+
+      {/* Question Grid & Prev/Next Controls */}
+      <Card className="grid grid-cols-2 items-center gap-3 p-4 sm:grid-cols-[auto_1fr_auto]">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={index === 0 || isLocked}
+          leftIcon={<ArrowLeft size={14} />}
+          onClick={() => goTo(index - 1)}
+          aria-label={t("Câu trước")}
+        >
+          {t("Câu trước")}
+        </Button>
+
+        <div className="order-first col-span-2 grid grid-cols-6 gap-2 sm:order-none sm:col-span-1 sm:grid-cols-9 md:grid-cols-10">
+          {session.questions.map((item, i) => {
+            const isCurrent = i === index;
+            const isAnswered = Boolean(answers[item.id]);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goTo(i)}
+                disabled={isLocked || (isArena && i > answeredCount)}
+                aria-label={t("Câu {0}{1}", i + 1, " · " + t(isCurrent ? "Đang chọn" : isAnswered ? "Đã trả lời" : "Chưa làm"))}
+                aria-current={isCurrent ? "true" : undefined}
+                className={cn(
+                  "h-9 w-full rounded-lg text-xs font-bold transition",
+                  isCurrent
+                    ? "bg-primary text-white shadow-2xs"
+                    : isAnswered
+                      ? "border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-950"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-800/80",
+                )}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
         </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={index === total - 1 || isLocked || (isArena && index >= answeredCount)}
+          rightIcon={<ArrowRight size={14} />}
+          onClick={() => goTo(index + 1)}
+          aria-label={t("Câu tiếp theo")}
+        >
+          {t("Câu tiếp")}
+        </Button>
+      </Card>
+
+      {/* Report & Submit Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          disabled={isLocked}
+          leftIcon={<Flag size={15} />}
+          onClick={() => setReportQuestionId(question.id)}
+        >
+          {t("Báo lỗi câu hỏi này")}
+        </Button>
+
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          disabled={isLocked || answeredCount === 0}
+          isLoading={submitting}
+          leftIcon={<Send size={16} />}
+          onClick={() => void handleSubmit()}
+          className={
+            // Làm nổi bật nút Nộp bài khi người dùng đang ở câu cuối và đã chọn đáp án.
+            index === total - 1 && answers[question?.id ?? ""] !== undefined && !isLocked
+              ? "ring-2 ring-primary ring-offset-2"
+              : ""
+          }
+        >
+          {submitting ? t("Đang chấm bài…") : t("Nộp Bài")}
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => goTo(index - 1)} disabled={index === 0 || isLocked} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 disabled:opacity-50">
-          ← Trước
-        </button>
-        <div className="flex flex-wrap gap-1">
-          {session.questions.map((item, i) => (
-            <button key={item.id} type="button" onClick={() => goTo(i)} disabled={isLocked} aria-current={i === index ? "true" : undefined} className={`h-8 w-8 rounded-lg text-xs font-semibold transition ${i === index ? "bg-violet-600 text-white" : answers[item.id] ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
-              {i + 1}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => goTo(index + 1)} disabled={index === total - 1 || isLocked} className="ml-auto rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 disabled:opacity-50">
-          Sau →
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setReportQuestionId(question.id)} disabled={isLocked} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:border-violet-300 hover:text-violet-700 disabled:opacity-50">
-          <Flag size={16} aria-hidden="true" /> Báo lỗi câu hỏi này
-        </button>
-        <button type="button" onClick={handleSubmit} disabled={isLocked || answeredCount === 0} className="button-primary ml-auto disabled:pointer-events-none disabled:opacity-60">
-          {submitting ? (<><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Đang chấm…</>) : "Nộp Bài"}
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {reportQuestionId && (
-          <ReportQuestionModal
-            questionId={reportQuestionId}
-            onClose={() => setReportQuestionId(null)}
-            onReported={() => setReportQuestionId(null)}
-          />
-        )}
-      </AnimatePresence>
+      {reportQuestionId && (
+        <ReportQuestionModal
+          questionId={reportQuestionId}
+          onClose={() => setReportQuestionId(null)}
+          onReported={(msg) => {
+            setReportQuestionId(null);
+            setReportNotice(msg);
+          }}
+        />
+      )}
     </div>
   );
 }
-
-

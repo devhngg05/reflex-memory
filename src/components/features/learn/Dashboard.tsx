@@ -1,14 +1,31 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  PieChart as PieChartIcon,
+  Play,
+  Sparkles,
+} from "lucide-react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from "recharts";
-import { requestJson, toErrorMessage } from "@/lib/api-client";
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import type { BadgeVariant } from "@/components/ui/Badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/Card";
 import { KnowledgeConstellation } from "@/components/features/learn/KnowledgeConstellation";
-import type { AnalyticsResponse, AnalyticsNode, KnowledgeGroup } from "@/types/student";
+import { requestJson, toErrorMessage } from "@/lib/api-client";
+import type { AnalyticsResponse, KnowledgeGroup } from "@/types/student";
 
 interface DashboardProps {
   setId: string;
@@ -23,144 +40,208 @@ const GROUP_COLORS: Record<KnowledgeGroup, string> = {
 const GROUP_LABELS: Record<KnowledgeGroup, string> = {
   MASTERED: "Thành thạo",
   DEVELOPING: "Đang phát triển",
-  WEAK: "Cần ôn",
+  WEAK: "Cần ôn tập",
+};
+
+const GROUP_HINTS: Record<KnowledgeGroup, string> = {
+  MASTERED: "Điểm ≥ 6.0 & phản xạ ≤ 12s",
+  DEVELOPING: "Đã có điểm dương, cần tăng tốc",
+  WEAK: "Chưa luyện hoặc điểm còn thấp",
+};
+
+const GROUP_BADGE_VARIANTS: Record<KnowledgeGroup, BadgeVariant> = {
+  MASTERED: "emerald",
+  DEVELOPING: "amber",
+  WEAK: "red",
 };
 
 export function Dashboard({ setId }: DashboardProps) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const result = await requestJson<AnalyticsResponse>(`/api/analytics/${setId}`);
-        setData(result);
-      } catch (err) {
-        setError(toErrorMessage(err, "Không thể tải thống kê."));
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    const controller = new AbortController();
+    requestJson<AnalyticsResponse>(`/api/analytics/${setId}`, {
+      signal: controller.signal,
+    })
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(toErrorMessage(err, "Không thể tải thống kê."));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [setId]);
 
   if (loading) {
-    return <div className="flex gap-3 items-center justify-center py-16"><Loader2 size={20} className="animate-spin text-violet-600" aria-hidden="true" /><p>Đang tải thống kê...</p></div>;
+    return (
+      <Card role="status" className="flex items-center justify-center gap-3 py-16 text-slate-500 dark:text-slate-400">
+        <Loader2 size={20} className="animate-spin text-primary" aria-hidden="true" />
+        <span>{t("Đang tải thống kê kiến thức…")}</span>
+      </Card>
+    );
   }
 
   if (!data) {
-    return <Alert tone="error" message={error || "Không thể tải thống kê."} onDismiss={() => router.push("/learn")} />;
+    return (
+      <Alert
+        tone="error"
+        message={error || t("Không thể tải thống kê.")}
+        onDismiss={() => router.push("/learn")}
+      />
+    );
   }
 
   const chartData = (["MASTERED", "DEVELOPING", "WEAK"] as const)
-    .map((group) => ({ group, label: GROUP_LABELS[group], value: data.groups[group] }))
+    .map((group) => ({
+      group,
+      label: t(GROUP_LABELS[group]),
+      value: data.groups[group],
+    }))
     .filter((item) => item.value > 0);
 
   const groupOrder = ["MASTERED", "DEVELOPING", "WEAK"] as const;
 
   return (
     <div className="space-y-8">
-      <Link href="/learn" className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-violet-700">
-        <ArrowLeft size={16} aria-hidden="true" /> Quay lại
-      </Link>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Link
+            href="/learn"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400 transition hover:text-primary"
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> {t("Quay lại Kho học liệu")}
+          </Link>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+            {data.title}
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+            {t("Phân tích độ thành thạo và tốc độ phản xạ theo từng chủ đề kiến thức")}
+          </p>
+        </div>
 
-      <div>
-        <h1 className="text-3xl font-semibold text-slate-900">{data.title}</h1>
-        <p className="mt-2 text-slate-500">Thống kê kiến thức và tiến độ ôn tập</p>
+        <Link
+          href={`/learn/quiz/${setId}`}
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover"
+        >
+          <Play size={15} fill="currentColor" aria-hidden="true" />
+          {t("Luyện tập bộ đề này")}
+        </Link>
       </div>
 
-      {/* Summary Cards */}
+      {/* KPI Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         {groupOrder.map((group) => (
-          <div
-            key={group}
-            className={`rounded-2xl border px-6 py-4 ${
-              group === "MASTERED"
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : group === "DEVELOPING"
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-red-50 text-red-700 border-red-200"
-            }`}
-          >
-            <p className="text-sm font-medium">{GROUP_LABELS[group]}</p>
-            <p className="mt-2 text-3xl font-bold">{data.groups[group]}</p>
-          </div>
+          <Card key={group} className="p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t(GROUP_LABELS[group])}</p>
+              <Badge variant={GROUP_BADGE_VARIANTS[group]} dot>
+                {group}
+              </Badge>
+            </div>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+              {data.groups[group]}
+              <span className="ml-1.5 text-sm font-normal text-slate-400">{t("chủ đề")}</span>
+            </p>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t(GROUP_HINTS[group])}</p>
+          </Card>
         ))}
       </div>
 
-      {/* Biểu đồ Recharts – 3 nhóm kiến thức */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="mb-2 text-lg font-semibold text-slate-900">Phân bố 3 nhóm kiến thức</h2>
-        <p className="mb-4 text-sm text-slate-500">Số chủ đề theo mức độ thành thạo</p>
-        {chartData.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">Chưa có dữ liệu ôn tập.</p>
-        ) : (
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  dataKey="value"
-                  nameKey="label"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={55}
-                  outerRadius={95}
-                  paddingAngle={3}
-                  label={(entry) => `${entry.name}: ${entry.value}`}
-                >
-                  {chartData.map((item) => (
-                    <Cell key={item.group} fill={GROUP_COLORS[item.group]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value, name) => [`${String(value)} chủ đề`, String(name)]} />
-                <Legend verticalAlign="bottom" height={32} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
-      {/* Bản đồ Chòm sao Tri thức */}
-      <div className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-          <Sparkles size={20} className="text-violet-600" aria-hidden="true" /> Bản đồ Chòm sao Tri thức
-        </h2>
-        <p className="text-sm text-slate-500">
-          Mỗi ngôi sao là một chủ đề — độ sáng tăng theo điểm thành thạo, màu đỏ/vàng/xanh ngọc thể hiện nhóm kiến thức.
-        </p>
-        <KnowledgeConstellation nodes={data.nodes} />
-      </div>
-
-      {/* Nodes List */}
-      <div className="rounded-2xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-6 py-4">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-            <TrendingUp size={20} aria-hidden="true" /> Các chủ đề
-          </h2>
-        </div>
-        <div className="divide-y divide-slate-200">
-          {data.nodes.map((node) => (
-            <div key={node.id} className="flex items-center justify-between gap-4 px-6 py-4">
-              <div>
-                <p className="font-medium text-slate-900">{node.topicName}</p>
-                <p className="mt-1 text-xs text-slate-500">{node.attemptsCount} lần làm • {node.avgResponseTime.toFixed(1)}s trung bình</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className={`rounded-lg px-3 py-1 text-sm font-semibold ${
-                  node.group === "MASTERED" ? "bg-emerald-100 text-emerald-700" :
-                  node.group === "DEVELOPING" ? "bg-amber-100 text-amber-700" :
-                  "bg-red-100 text-red-700"
-                }`}>
-                  {node.masteryScore.toFixed(1)} pts
-                </div>
-              </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <PieChartIcon size={19} className="text-primary" aria-hidden="true" />
+            {t("Phân bố 3 nhóm kiến thức")}
+          </CardTitle>
+          <CardDescription>
+            {t("Tỉ trọng số lượng chủ đề theo mức độ thành thạo hiện tại của bạn")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {chartData.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              {t("Chưa có dữ liệu ôn tập.")}
+            </p>
+          ) : (
+            <div className="h-[280px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={chartData}
+                    dataKey="value"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={95}
+                    paddingAngle={3}
+                    label={(entry) => `${entry.name}: ${entry.value}`}
+                  >
+                    {chartData.map((item) => (
+                      <Cell key={item.group} fill={GROUP_COLORS[item.group]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name) => [t("{0} chủ đề", String(value)), String(name)]}
+                  />
+                  <Legend verticalAlign="bottom" height={32} />
+                </PieChart>
+              </ResponsiveContainer>
             </div>
-          ))}
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Knowledge Tree SVG */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+              <Sparkles size={20} className="text-primary" aria-hidden="true" />
+              {t("Cây Tri Thức")}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+              {t("Chọn một chủ đề để xem lý thuyết và luyện tập theo nhánh.")}
+            </p>
+          </div>
         </div>
+        <KnowledgeConstellation data={data} />
       </div>
+
+      {/* Topic Nodes Breakdown Card */}
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/60">
+          <CardTitle className="flex items-center gap-2">
+            <Sparkles size={19} className="text-primary" aria-hidden="true" />
+            {t("Cần ôn tập")} ({data.groups.WEAK})
+          </CardTitle>
+          <CardDescription>
+            {t("Các chủ đề thuộc nhóm Cần ôn tập sẽ được ưu tiên xuất hiện trước trong chế độ Luyện tập hằng ngày.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
+            {data.nodes.filter((node) => node.group === "WEAK").map((node) => (
+              <article key={node.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-3"><h3 className="font-semibold">{node.topicName}</h3><Badge variant={GROUP_BADGE_VARIANTS[node.group]} size="md" dot>{t("Ưu tiên ôn tập")}</Badge></div>
+                <p className="text-xs text-muted">{node.attemptsCount} {t("lượt trả lời · Phản xạ trung bình")} {node.avgResponseTime.toFixed(1)}s</p>
+                <div><div className="mb-1 flex justify-between text-xs"><span>{t("Độ thành thạo")}</span><span>{node.masteryPercent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-orange-500" style={{ width: `${node.masteryPercent}%` }}/></div></div>
+                <Link href={`/learn/quiz/${data.setId}?nodeId=${node.id}`} className="inline-flex rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700">{t("Ôn tập ngay")}</Link>
+              </article>
+            ))}
+            {data.nodes.every((node) => node.group !== "WEAK") && <p className="col-span-full py-4 text-center text-sm text-muted">{t("Chưa có chủ đề cần ôn tập.")}</p>}
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

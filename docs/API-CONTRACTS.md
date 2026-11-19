@@ -20,6 +20,7 @@ Better-Auth xử lý tự động qua catch-all `src/app/api/auth/[...all]/route
 - `POST /api/auth/sign-in/email`: body `{ "email": "ban@example.com", "password": "..." }`. Email được chuẩn hóa chữ thường; mật khẩu bắt buộc, tối đa 128 ký tự. Có thể truyền `rememberMe` (boolean) và `callbackURL` theo Better-Auth.
 - Zod kiểm tra input phía server và client. Better-Auth tiếp tục kiểm tra mật khẩu, cookie ký, session và origin/CSRF.
 - Khi tạo user, server tự đặt `role = ADMIN` nếu email khớp `ADMIN_EMAIL` sau trim/lowercase; còn lại `STUDENT`. `status` luôn khởi tạo `ACTIVE`. Các trường quyền không được nhận từ client (`input: false`); các trường XP/level/streak giữ default DB. Thay đổi `ADMIN_EMAIL` không tự cập nhật user đã tồn tại.
+- `user.additionalFields` trong Better-Auth khai báo đầy đủ `role`, `status`, các trường hồ sơ học tập (`coverImage`, `bio`, `school`, `major`, `studyGoal`, `targetScore`) và chỉ số gamification (`xp`, `level`, `streakCount`, `streakFreezeCount`, `lastActiveDate`) với `input: false` để cả Server Component và Client Session (`inferAdditionalFields`) đọc được an toàn.
 - Hook trước khi tạo session đọc trạng thái user trong DB. Nếu tài khoản không còn hoặc không `ACTIVE`, đăng nhập bị từ chối trước khi tạo session/cookie mới. Mật khẩu sai vẫn trả `401`.
 
 ### Response và cookie
@@ -41,7 +42,7 @@ Auth giữ nguyên giao thức Better-Auth, là **ngoại lệ** với error for
 | Không có session / session hết hạn hoặc bị thu hồi | `GET /api/auth/get-session` trả `null` |
 | Đăng xuất | `POST /api/auth/sign-out`, body `{}`; thu hồi session hiện tại và xóa cookie |
 
-Cookie mặc định là `better-auth.session_token` cho HTTP hoặc `__Secure-better-auth.session_token` cho HTTPS; HttpOnly, SameSite=Lax, Secure khi dùng HTTPS. Cookie cache của Better-Auth bị tắt; server không dùng cookie chứa role/status để quyết định quyền.
+Cookie mặc định là `better-auth.session_token` cho HTTP hoặc `__Secure-better-auth.session_token` cho HTTPS; HttpOnly, SameSite=Lax, Secure khi dùng HTTPS. Better Auth cache cookie phiên trong 5 phút. Guard kiểm tra lại phiên và tài khoản trong DB, trả 503 SESSION_UNAVAILABLE nếu kết nối vẫn lỗi sau hai lần thử lại; server không dùng cookie chứa role/status để quyết định quyền.
 
 ### Hai lớp bảo vệ trang
 
@@ -60,8 +61,8 @@ Phân trang GET danh sách: `page` mặc định 1, `limit` mặc định 20 (1�
 
 ### 2.1 Bộ học liệu — `/api/study-sets`
 
-- **GET** trả `{ sets, total, page, limit }`. Mỗi set có `id, creatorId, title, status, isOfficial, questionCount, createdAt`; gồm đề do user tạo và kho Official. Không trả rawText/hash của người khác.
-- **POST** tạo từ văn bản: `{ title, sourceText, durationDays? }`. Title 1–200 ký tự; sourceText sau trim 30–15.000 ký tự; durationDays là 7, 30 hoặc 60 (mặc định 30).
+- **GET** trả `{ sets, total, page, limit }`. Mỗi set có `id, creatorId, title, status, isOfficial, questionCount, createdAt` và object `author: { id, name, image, school, xp, level }`; gồm đề do user tạo và kho Official. Không trả rawText/hash của người khác.
+- **POST** tạo từ văn bản: `{ title, description?, sourceText, durationDays?, duration?, difficulty? }`. Title 1–200 ký tự; description tùy chọn ≤500 ký tự; sourceText sau trim 30–15.000 ký tự; durationDays là 7, 30 hoặc 60 (mặc định 30); duration (thời gian làm bài mục tiêu: 15, 30, 45 hoặc 60 phút, tùy chọn); difficulty (`"basic"` | `"applied"` | `"comprehensive"`, tùy chọn — định hướng AI biên soạn mức độ câu hỏi mà vẫn tương thích ngược với payload cũ).
 - **POST** nhân bản Official: `{ officialSetId, durationDays? }`. Tạo bộ đề cá nhân độc lập gồm node, câu hỏi và roadmap, không gọi AI.
 - Response `{ setId, reused }`; HTTP 201 khi AI tạo mới, 200 khi tái sử dụng/cache/nhân bản. Bản sao có ID riêng; bản sao đã có của cùng user được tái sử dụng.
 - Chuẩn hóa Unicode NFC, CRLF thành LF và trim trước SHA-256. `sourceHash` nhận diện nội dung; `contentHash` là khóa unique của bản gốc hoặc hash khóa nhân bản theo user/source. Cùng văn bản không gọi AI lại, kể cả đã có bản sao từ Official. Khi tái sử dụng, giữ title và roadmap đang có.
@@ -76,6 +77,9 @@ Query `mode=daily|arena` (mặc định daily). Chỉ truy cập đề cá nhân
 ```json
 {
   "setId": "uuid",
+  "title": "Sinh học Tế bào",
+  "isOfficial": false,
+  "author": { "id": "uuid", "name": "Minh Anh", "image": null, "school": "THPT Chuyên", "xp": 350, "level": 3 },
   "mode": "arena",
   "startedAt": "2026-11-17T00:00:00.000Z",
   "expiresAt": "2026-11-17T00:01:05.000Z",
@@ -138,11 +142,22 @@ Trả `{ setId, title, groups: { MASTERED, DEVELOPING, WEAK }, nodes }`. Node c�
 
 ### 2.6 Leaderboard — `GET /api/arena/leaderboard`
 
-Trả `{ weekStart, leaderboard }`, tối đa 20 STUDENT/ACTIVE. Tổng reflexScore của attempt_logs mode arena từ 00:00 thứ Hai tuần hiện tại theo giờ Việt Nam; daily không tính. Mỗi hàng có `rank, userId, name, level, score, attempts`. Đồng điểm sắp theo userId. Không lộ email.
+Trả `{ weekStart, leaderboard }`, tối đa 20 STUDENT/ACTIVE. Tổng reflexScore của attempt_logs mode arena từ 00:00 thứ Hai tuần hiện tại theo giờ Việt Nam; daily không tính. Mỗi hàng có `rank, userId, name, image, school, level, score, attempts`. Đồng điểm sắp theo userId. Không lộ email.
 
 ### 2.7 Báo lỗi — `POST /api/reports`
 
 Body `{ questionId, reason }`; reason sau trim 5–2000 ký tự. Server lấy nodeId/setId từ câu hỏi và kiểm tra quyền bộ đề, không tin nodeId từ client. Response 201 `{ reportId }`, status mặc định OPEN.
+
+### 2.8 Hồ sơ học viên — `/api/user/profile`
+
+- **GET**: xác thực `requireUser({ api: true })`, gọi `getStudentProfileWithStats(userId)` trả về `UserProfile` gồm thông tin tài khoản (`id, name, email, image, coverImage, bio, school, major, studyGoal, targetScore, role, status, xp, level, streakCount, streakFreezeCount, lastActiveDate, createdAt, updatedAt`) và `stats: { xp, level, streakCount, streakFreezeCount, studySetsCount, totalAttempts, completedQuizzes, averageScore, accuracyRate, avgReflexScore }`.
+- **PATCH**: xác thực `requireUser({ api: true })`, validate Zod strict các trường tùy chọn `{ name, image, coverImage, bio, school, major, studyGoal, targetScore }` (không cho sửa `role`, `status`, `xp`, `level`); chuỗi rỗng trên các trường nullable được chuẩn hóa về `null`, đường dẫn ảnh chỉ chấp nhận `http(s)://` hoặc `/uploads/...` không chứa `..`. Trả về `UserProfile` đã cập nhật.
+
+### 2.9 Tải lên tệp ảnh — `POST /api/upload`
+
+- Xác thực `requireUser({ api: true })`; nhận `multipart/form-data` gồm `file` (`image/jpeg`, `image/png`, `image/webp`, dung lượng `> 0` và `≤ 5MB`, kiểm tra thêm chữ ký byte đầu của tệp) và `type` (`avatar` | `cover` | `logo`; riêng `logo` yêu cầu `role === "ADMIN"`, ngược lại trả 403).
+- Hỗ trợ lưu trữ linh hoạt theo biến môi trường: Vercel Blob (`BLOB_READ_WRITE_TOKEN`), kho S3/R2 tương thích (`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`), hoặc fallback lưu cục bộ vào `public/uploads/<type>/<uuid>.<ext>`.
+- Response 200 `{ url }`.
 
 ## 3. Admin API và Dashboard
 
@@ -165,6 +180,11 @@ Mọi handler dưới đây gọi requireAdmin ở đầu và validate Zod. Sử
 - **GET** query page/limit/search, status=OPEN|RESOLVED|DISMISSED tùy chọn. Tìm lý do/email. Trả `{ reports, total, page, limit }`; report có id/reason/status/createdAt/userName/userEmail/questionId/questionText/setId/setTitle/topicName.
 - **PATCH** body `{ reportId, status: "RESOLVED" }`; trả `{ report: { id, status } }`. Có thể mở bộ đề và chỉnh câu hỏi từ tab báo lỗi trước khi đánh dấu giải quyết.
 
+### 3.4 Cấu hình thương hiệu — `/api/admin/settings`
+
+- **GET**: endpoint công khai (không yêu cầu đăng nhập), trả `{ id, siteName, logoUrl, faviconUrl, tagline, updatedAt, updatedBy }`. Nếu bảng `site_settings` chưa có bản ghi, tự trả về mặc định (`siteName: "Reflex Academy"`, `tagline: "Học vững, phản xạ nhanh"`, `logoUrl: null`, `faviconUrl: null`).
+- **PATCH**: bảo vệ bằng `requireAdmin({ api: true })`, validate Zod strict `{ siteName?, logoUrl?, faviconUrl?, tagline? }`, upsert bản ghi `id = "default"` kèm `updatedBy = admin.id` và trả về cấu hình mới.
+
 ## 4. Lỗi và kiểm thử
 
 ```json
@@ -174,3 +194,8 @@ Mọi handler dưới đây gọi requireAdmin ở đầu và validate Zod. Sử
 400 validation, 401 chưa đăng nhập, 403 sai quyền/khóa/gian lận, 404 không tồn tại hoặc không được thấy, 409 xung đột/đã nộp, 413 body quá dài, 502 AI lỗi, 503 AI chưa cấu hình, 500 lỗi nội bộ. Better-Auth vẫn dùng format riêng `{ code, message }` ở mục 1.
 
 Kiểm thử: `npm run build`, `npm run test:auth`, `npm run test:business`. Business test tạo ba tài khoản email ngẫu nhiên, cấu hình admin/secret riêng và AI stub cục bộ để xác minh fallback, không gọi Groq thật. Dữ liệu test tự dọn bằng FK cascade; không sửa tài khoản có sẵn. Bao gồm chữ ký/thời gian, IDOR, replay đồng thời, hai phiên khác nhau đồng thời, XP/streak/analytics/leaderboard và mọi thao tác Admin.
+
+GET /api/study-sets hỗ trợ `officialOnly=true` để lọc bộ Official trước khi phân trang. Trường `total` đếm toàn bộ kết quả sau lọc.
+`GET /api/auth/providers` is public and returns `{ googleEnabled: boolean }` without credentials.
+`GET /api/user/profile` includes `activity: {date, attempts, correct, xp}[]` by Vietnam calendar day. `GET /api/analytics/[setId]` includes `growth: {date, attempts, xp, accuracy}[]` cumulative for the authenticated learner and accessible set.
+Analytics nodes include branch (FOUNDATION, CORE, ADVANCED) and masteryPercent (0–100). `masteryScore` is clamped to a non-negative value in the response; the saved signed score continues to drive the existing mastery-group classification. StudentLayout may use the signed cookie cache for layout presentation; protected data and admin guards bypass the cookie cache.
