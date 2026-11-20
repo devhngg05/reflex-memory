@@ -38,6 +38,7 @@ export async function getAuth() {
     appName: "Reflex Memory",
     baseURL: env.data.BETTER_AUTH_URL,
     trustedOrigins: [
+      "https://*.vercel.app",
       "http://localhost:3000",
       process.env.BETTER_AUTH_URL,
       process.env.NEXT_PUBLIC_APP_URL,
