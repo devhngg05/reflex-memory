@@ -119,7 +119,7 @@ export function ProfileHeader({
       <div className="px-5 pb-6 sm:px-8 sm:pb-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           {/* Avatar + Identity Column */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
             <div className="relative -mt-14 inline-flex shrink-0 self-start sm:-mt-18">
               <Avatar
                 image={activeAvatarUrl}
@@ -162,7 +162,7 @@ export function ProfileHeader({
               </div>
 
               {profile.bio ? (
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-2 max-w-2xl [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                   {profile.bio}
                 </p>
               ) : (
@@ -222,8 +222,8 @@ export function ProfileHeader({
           </div>
 
           {/* Quick Stats Cluster: Tổng XP, Chuỗi Streak, Số bộ đề đã tạo */}
-          <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
+          <dl className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-3 sm:gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
               <span className="flex size-7 sm:size-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-600 dark:text-orange-300">
                 <Zap className="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="currentColor" aria-hidden="true" />
               </span>
@@ -235,7 +235,7 @@ export function ProfileHeader({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
               <span className="flex size-7 sm:size-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950 text-orange-600 dark:text-orange-300">
                 <Flame className="w-4 h-4 sm:w-[18px] sm:h-[18px]" fill="currentColor" aria-hidden="true" />
               </span>
@@ -247,7 +247,7 @@ export function ProfileHeader({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] rounded-xl border border-slate-200/80 dark:border-stone-800 bg-slate-50/80 dark:bg-stone-900/90 p-2.5 sm:p-3.5">
               <span className="flex size-7 sm:size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-300">
                 <BookMarked className="w-4 h-4 sm:w-[18px] sm:h-[18px]" aria-hidden="true" />
               </span>

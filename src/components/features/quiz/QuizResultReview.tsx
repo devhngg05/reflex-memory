@@ -67,10 +67,10 @@ export function QuizResultReview({
   const correctCount = result.results.filter((item) => item.isCorrect).length;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
       {/* Celebration Summary Card */}
-      <Card className="p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="p-4 sm:p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
             <Mascot streak={result.streakCount} level={level} mood={reviewed?.isCorrect ? reviewed.responseTimeMs < FAST_REFLEX_MS ? "excited" : "happy" : "sad"} size={92} />
 
@@ -113,6 +113,7 @@ export function QuizResultReview({
             variant="primary"
             size="lg"
             leftIcon={<Compass size={17} />}
+            className="max-w-full whitespace-normal"
             onClick={onFinish}
           >
             {t("Xem Dashboard Chòm Sao")}
@@ -135,9 +136,9 @@ export function QuizResultReview({
           const rating = ratingConfigs[item.rating];
           return (
             <li key={item.questionId} id={"review-" + item.questionId} className="scroll-mt-20">
-              <Card className="p-5 sm:p-6">
+              <Card className="p-4 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <p className="flex-1 text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100 sm:text-base">
+                  <p className="min-w-0 flex-1 text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100 sm:text-base">
                     <span className="mr-1.5 text-primary">{t("Câu")} {i + 1}.</span>
                     {source?.questionText ?? "—"}
                   </p>
@@ -181,7 +182,7 @@ export function QuizResultReview({
                         >
                           {LETTERS[optionIndex]}
                         </span>
-                        <span className="flex-1">{option}</span>
+                        <span className="min-w-0 flex-1">{option}</span>
                         {isCorrectOption && (
                           <Badge variant="emerald" size="sm">
                             {t("Đáp án đúng")}

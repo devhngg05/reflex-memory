@@ -52,21 +52,21 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background">
       {/* Sticky Glass Header */}
-      <header className="sticky-header">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-10">
-          <Brand />
+      <header className="sticky-header w-full">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-[auto_minmax(0,1fr)] items-center gap-3 sm:flex sm:justify-between px-4 py-3.5 sm:px-10">
+          <div className="col-span-2 min-w-0 sm:mr-auto"><Brand /></div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <HomePreferences />
+          <HomePreferences />
+          <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:gap-2.5 sm:flex sm:items-center">
             <Link
               href="/login"
-              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:border-orange-300 dark:hover:border-orange-800 hover:text-primary"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 whitespace-nowrap px-2 py-2 text-xs sm:px-4 sm:text-sm font-semibold text-slate-700 dark:text-slate-300 transition hover:border-orange-300 dark:hover:border-orange-800 hover:text-primary"
             >
               <T message={"Đăng nhập"} />
             </Link>
             <Link
               href="/register"
-              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary whitespace-nowrap px-2 py-2 text-xs sm:px-4 sm:text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover"
             >
               <T message={"Đăng ký"} />
             </Link>
@@ -76,13 +76,13 @@ export default function Home() {
 
       <main className="mx-auto w-full max-w-6xl px-4 sm:px-10">
         {/* Hero Section */}
-        <section className="grid items-center gap-12 py-12 lg:grid-cols-[1.1fr_1fr] lg:py-20">
+        <section className="grid items-center gap-12 py-12 lg:grid-cols-2 lg:py-20">
           <div>
             <Badge
               variant="sky"
               size="lg"
               icon={<Sparkles size={13} />}
-              className="tracking-wide"
+              className="max-w-full whitespace-normal text-[10px] leading-relaxed tracking-wide sm:text-xs [&>svg]:shrink-0"
             >
               <T message={"HỌC CHỦ ĐỘNG · PHẢN XẠ NHANH HƠN MỖI NGÀY"} />
             </Badge>
@@ -141,8 +141,8 @@ export default function Home() {
             {FEATURES.map(({ Icon, badge, badgeVariant, title, description }) => (
               <FadeInItem key={title}><InteractiveCard className="h-full rounded-xl"><Card className="flex h-full flex-col justify-between transition hover:border-orange-200 dark:hover:border-orange-800">
                 <CardHeader>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex size-11 items-center justify-center rounded-2xl bg-primary-tint text-primary">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-tint text-primary">
                       <Icon size={22} aria-hidden="true" />
                     </span>
                     <Badge variant={badgeVariant}>{badge}</Badge>

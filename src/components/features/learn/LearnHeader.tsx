@@ -61,9 +61,9 @@ export function LearnHeader({ profile }: { profile: StudentProfile }) {
     { href: "/learn/profile?view=stats#learning-stats", label: "Thống kê & Biểu đồ", icon: ChartColumn },
     ...(profile.role === "ADMIN" ? [{ href: "/admin", label: "Quản trị hệ thống", icon: ShieldCheck }] : []),
   ];
-  return <header className="sticky top-0 z-50 border-b border-border bg-surface">
-    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 whitespace-nowrap px-3 sm:px-6">
-      <Brand href="/learn" className="shrink-0 gap-1.5 whitespace-nowrap text-base sm:gap-2.5 sm:text-lg [&>svg]:size-8 sm:[&>svg]:size-10" />
+  return <header className="sticky top-0 z-50 min-w-0 w-full max-w-full border-b border-border bg-surface">
+    <div className="mx-auto flex h-16 min-w-0 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+      <Brand href="/learn" className="min-w-0 shrink gap-1.5 text-sm sm:gap-2.5 sm:text-lg [&>svg]:size-8 sm:[&>svg]:size-10 [&>span:last-child]:min-w-0 [&>span:last-child>span]:truncate" />
       <nav aria-label={t("Điều hướng học tập")} className="hidden shrink-0 gap-1 xl:flex">
         {navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href}
           aria-current={pathname === href ? "page" : undefined}
@@ -125,7 +125,7 @@ export function LearnHeader({ profile }: { profile: StudentProfile }) {
               {/* ── Language switcher — Mobile: centered / Desktop: space-between ── */}
               <div className="flex items-center gap-2 border-y border-border px-3 py-2 text-xs
                 justify-center
-                lg:justify-between">
+                flex-wrap lg:justify-between">
                 <span className="flex items-center gap-1 text-muted">
                   <Languages size={15} />
                   {t("Ngôn ngữ")}: {language === "vi" ? "Tiếng Việt" : "English"}
@@ -157,7 +157,7 @@ export function LearnHeader({ profile }: { profile: StudentProfile }) {
 }
 
 export function LearnHeaderFallback() {
-  return <header className="sticky top-0 z-50 border-b border-border bg-surface"><div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-3 sm:px-6">
-    <Brand href="/learn" /><div className="h-9 w-24 animate-pulse rounded-full bg-background" />
+  return <header className="sticky top-0 z-50 min-w-0 w-full max-w-full border-b border-border bg-surface"><div className="mx-auto flex h-16 min-w-0 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+    <Brand href="/learn" className="min-w-0 shrink text-sm [&>svg]:size-8 [&>span:last-child]:min-w-0 [&>span:last-child>span]:truncate" /><div className="h-9 w-24 shrink-0 animate-pulse rounded-full bg-background" />
   </div></header>;
 }

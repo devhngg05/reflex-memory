@@ -20,7 +20,7 @@ export function AuthShell({
   const { t } = useLanguage();
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 py-7 sm:px-10">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Brand />
         <Link
           href="/"
@@ -60,7 +60,7 @@ export function AuthShell({
           </div>
         </aside>
 
-        <Card className="mx-auto w-full max-w-md p-6 shadow-sm sm:p-9">
+        <Card className="mx-auto min-w-0 w-full max-w-md p-4 shadow-sm sm:p-9">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
             {t(title)}
           </h1>

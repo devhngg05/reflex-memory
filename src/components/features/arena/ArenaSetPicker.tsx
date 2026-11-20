@@ -78,7 +78,7 @@ export function ArenaSetPicker() {
 
       <ul className="grid gap-4 sm:grid-cols-2">
         {sets.map((set) => (
-          <li key={set.id}>
+          <li key={set.id} className="min-w-0">
             <Card className="flex h-full flex-col justify-between p-5 transition hover:border-orange-300 dark:hover:border-orange-800 hover:shadow-sm">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export function ArenaSetPicker() {
                   </Badge>
                 </div>
 
-                <h2 className="mt-3 line-clamp-2 text-base font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="mt-3 line-clamp-2 [overflow-wrap:anywhere] text-base font-bold text-slate-900 dark:text-slate-100">
                   {set.title}
                 </h2>
 

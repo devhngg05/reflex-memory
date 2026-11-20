@@ -189,7 +189,7 @@ export function Modal({
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          "relative my-auto w-full rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-card p-6 text-card-foreground shadow-xl outline-none",
+          "relative my-auto max-h-[90dvh] min-w-0 w-full overflow-y-auto [overflow-wrap:anywhere] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-card p-4 sm:p-6 text-card-foreground shadow-xl outline-none",
           sizeClasses[size],
           className,
         )}

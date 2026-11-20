@@ -32,12 +32,12 @@ async function HeaderGate() {
 
 export default function LearnLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen min-w-0 w-full flex-col bg-background">
       <Suspense fallback={<LearnHeaderFallback />}>
         <HeaderGate />
       </Suspense>
       <CelebrationOverlay/>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8">
+      <main className="mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         {children}
       </main>
     </div>

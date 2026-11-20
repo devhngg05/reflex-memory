@@ -96,11 +96,11 @@ export function StudySetList({
 
   return (
     <>
-    <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+    <ul className="grid min-w-0 w-full grid-cols-1 gap-3.5 sm:grid-cols-2">
       {sets.map((set) => (
         <li
           key={set.id}
-          className="flex flex-col justify-between rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-2xs transition hover:border-orange-200 dark:hover:border-orange-800"
+          className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-2xs transition hover:border-orange-200 dark:hover:border-orange-800"
         >
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -123,7 +123,7 @@ export function StudySetList({
               </Badge>
             </div>
 
-            <h3 className="mt-3 line-clamp-2 text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h3 className="mt-3 line-clamp-2 wrap-anywhere text-base font-semibold text-slate-900 dark:text-slate-100">
               {set.title}
             </h3>
 
@@ -149,7 +149,7 @@ export function StudySetList({
               </div>
             )}
 
-            <p className="mt-3 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <Sparkles size={13} aria-hidden="true" /> {set.questionCount} {t("câu hỏi")}
               </span>
@@ -160,7 +160,7 @@ export function StudySetList({
             </p>
           </div>
 
-          <div className="mt-3 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 dark:border-slate-800 pt-3">
             <Link
               href={`/learn/quiz/${set.id}`}
               aria-disabled={set.status !== "READY"}

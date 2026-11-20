@@ -76,8 +76,6 @@ export const englishMessages: Readonly<Record<string, string>> = {
   "Hôm nay cậu đã học rồi. Giữ nhịp tốt lắm!": "You studied today. Keep up that rhythm!",
   "Đã {0} ngày không gặp cậu rồi... cậu quên bọn tớ rồi phải không?": "It’s been {0} days since we studied together... remember us?",
   "Sẵn sàng cho buổi học đầu tiên chưa?": "Ready for your first study session?",
-  "Chưa có linh vật đạt cấp tiến hóa 5.": "No companion has reached stage 5 yet.",
-  "Linh thú tối thượng": "Ultimate companions",
   "Xem bảng vinh danh": "View hall of fame",
   "Chưa có học viên.": "No learners yet.",
   "Vinh danh": "Hall of fame",

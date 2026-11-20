@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{const theme=localStorage.getItem("reflex-theme");document.documentElement.classList.toggle("dark",theme==="dark"||(theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches));}catch{}` }} />
       </head>
-      <body className="min-h-full flex flex-col"><ThemeProvider><LanguageProvider>{children}</LanguageProvider></ThemeProvider></body>
+      <body className="flex min-h-full min-w-0 w-full flex-col"><ThemeProvider><LanguageProvider>{children}</LanguageProvider></ThemeProvider></body>
     </html>
   );
 }

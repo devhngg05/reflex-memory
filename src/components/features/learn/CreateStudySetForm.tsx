@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/lib/i18n";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -124,6 +124,8 @@ export function CreateStudySetForm({
   const { t, locale } = useLanguage();
   const router = useRouter();
   const textFileInputRef = useRef<HTMLInputElement | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const refreshOnReturnRef = useRef(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -135,6 +137,48 @@ export function CreateStudySetForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [infoNotice, setInfoNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const resetRequest = () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+      setLoading(false);
+    };
+    const syncLoading = () => {
+      setLoading(requestRef.current !== null && !requestRef.current.signal.aborted);
+    };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        resetRequest();
+        router.refresh();
+      }
+    };
+    const handleVisibilityChange = () => {
+      // Switching tabs must not unlock a request that is still running.
+      if (document.visibilityState === "visible") syncLoading();
+    };
+
+    // Activity re-runs effects when a cached route becomes visible again.
+    queueMicrotask(() => {
+      if (!active) return;
+      syncLoading();
+      if (refreshOnReturnRef.current) {
+        refreshOnReturnRef.current = false;
+        router.refresh();
+      }
+    });
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("pagehide", resetRequest);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      active = false;
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("pagehide", resetRequest);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      resetRequest();
+    };
+  }, [router]);
 
   const trimmedSource = sourceText.trim();
   const charCount = sourceText.length;
@@ -216,7 +260,10 @@ export function CreateStudySetForm({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!isValid || loading) return;
+    if (!isValid || requestRef.current) return;
+
+    const controller = new AbortController();
+    requestRef.current = controller;
 
     setError("");
     setInfoNotice("");
@@ -225,6 +272,7 @@ export function CreateStudySetForm({
     try {
       const result = await requestJson<CreateStudySetResponse>("/api/study-sets", {
         method: "POST",
+        signal: controller.signal,
         body: {
           title: title.trim(),
           description: description.trim() || undefined,
@@ -234,15 +282,32 @@ export function CreateStudySetForm({
           durationDays: roadmapDays,
         },
       });
+      if (controller.signal.aborted || requestRef.current !== controller) return;
+      setTitle("");
+      setDescription("");
+      setSourceText("");
+      setExamDuration(30);
+      setDifficulty("comprehensive");
+      setRoadmapDays(30);
+      if (textFileInputRef.current) textFileInputRef.current.value = "";
+      setLoading(false);
+      refreshOnReturnRef.current = true;
+      router.refresh();
       onCreated?.();
       router.push(`/learn/quiz/${result.setId}`);
     } catch (err) {
+      if (controller.signal.aborted || requestRef.current !== controller) return;
       if (err instanceof ApiClientError && err.code === "GENERATION_IN_PROGRESS") {
         setError(t("Tài liệu này đang được xử lý. Vui lòng thử lại sau ít phút."));
       } else {
         setError(toErrorMessage(err, t("Không thể tạo bộ đề. Vui lòng thử lại.")));
       }
-      setLoading(false);
+    } finally {
+      // A late response from an aborted request must not unlock a newer one.
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setLoading(false);
+      }
     }
   };
 

@@ -363,7 +363,7 @@ export function ProfileTabs({
     <div className="grid gap-6 lg:grid-cols-12">
       <ActivityHeatmap activity={profile.activity}/>
       {/* Left Column: Study Goal & Target Score Card */}
-      <div className="space-y-6 lg:col-span-5">
+      <div className="min-w-0 space-y-6 lg:col-span-5">
         <Card>
           <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
             <div>
@@ -408,7 +408,7 @@ export function ProfileTabs({
                   <GraduationCap size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
                   {t("Trường / Đơn vị")}
                 </dt>
-                <dd className="text-right font-medium text-slate-800 dark:text-slate-100">
+                <dd className="min-w-0 [overflow-wrap:anywhere] text-right font-medium text-slate-800 dark:text-slate-100">
                   {profile.school ?? t("Chưa cập nhật")}
                 </dd>
               </div>
@@ -417,7 +417,7 @@ export function ProfileTabs({
                   <BookOpen size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
                   {t("Trọng tâm")}
                 </dt>
-                <dd className="text-right font-medium text-slate-800 dark:text-slate-100">
+                <dd className="min-w-0 [overflow-wrap:anywhere] text-right font-medium text-slate-800 dark:text-slate-100">
                   {profile.major ?? t("Chưa cập nhật")}
                 </dd>
               </div>
@@ -426,7 +426,7 @@ export function ProfileTabs({
                   <Clock size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
                   {t("Tham gia từ")}
                 </dt>
-                <dd className="text-right font-medium text-slate-800 dark:text-slate-100">
+                <dd className="min-w-0 [overflow-wrap:anywhere] text-right font-medium text-slate-800 dark:text-slate-100">
                   {new Date(profile.createdAt).toLocaleDateString(locale)}
                 </dd>
               </div>
@@ -437,7 +437,7 @@ export function ProfileTabs({
         {/* XP Level Progress Card */}
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">{t("Tiến trình Cấp độ")}</CardTitle>
               <Badge variant={mastery.variant}>{t(mastery.label)}</Badge>
             </div>
@@ -475,7 +475,7 @@ export function ProfileTabs({
       </div>
 
       {/* Right Column: Practice Metrics & Quick Knowledge Map Links */}
-      <div className="space-y-6 lg:col-span-7">
+      <div className="min-w-0 space-y-6 lg:col-span-7">
         <Card>
           <CardHeader>
             <CardTitle id="learning-stats" className="scroll-mt-24">{t("Tổng hợp chỉ số luyện tập")}</CardTitle>

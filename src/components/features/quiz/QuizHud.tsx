@@ -1,5 +1,7 @@
 "use client";
 
+import { Timer } from "lucide-react";
+
 import { useLanguage } from "@/lib/i18n";
 
 import { useEffect, useMemo, useState } from "react";
@@ -37,7 +39,7 @@ export function QuestionTimer({ elapsedMs }: QuestionTimerProps) {
 
   return (
     <div className="flex items-center gap-3" role="timer" aria-live="off">
-      <div className="relative h-16 w-16">
+      <div className="relative h-16 w-16 shrink-0">
         <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
           <circle cx="32" cy="32" r={RADIUS} fill="none" strokeWidth="5" className="stroke-slate-200" />
           <circle
@@ -77,7 +79,7 @@ export function CountdownRing({ remainingMs, totalMs }: CountdownRingProps) {
 
   return (
     <motion.div
-      className={`flex items-center gap-2 rounded-xl px-3 py-2 font-mono text-lg font-bold tabular-nums ${
+      className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-2 py-2 font-mono text-base sm:px-3 sm:text-lg font-bold tabular-nums ${
         isCritical ? "bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-300" : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
       }`}
       animate={isCritical ? { scale: [1, 1.06, 1] } : { scale: 1 }}
@@ -86,7 +88,7 @@ export function CountdownRing({ remainingMs, totalMs }: CountdownRingProps) {
       aria-live="off"
       aria-label={t("Còn {0} giây", seconds)}
     >
-      <span className="relative h-9 w-9">
+      <span className="relative h-9 w-9 shrink-0">
         <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
           <circle cx="18" cy="18" r="15" fill="none" strokeWidth="3" className="stroke-slate-200" />
           <circle
@@ -96,8 +98,9 @@ export function CountdownRing({ remainingMs, totalMs }: CountdownRingProps) {
             strokeDashoffset={2 * Math.PI * 15 * (1 - ratio)}
           />
         </svg>
+        <Timer size={16} aria-hidden="true" className="absolute inset-0 m-auto" />
       </span>
-      {seconds}s
+      <span>{seconds}s</span>
     </motion.div>
   );
 }

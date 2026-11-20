@@ -16,7 +16,7 @@ export function KnowledgeConstellation({ data }: { data: AnalyticsResponse }) {
   const { t } = useLanguage();
   const [selected, select] = useState<string | undefined>(data.nodes[0]?.id);
   const node = data.nodes.find((item) => item.id === selected);
-  return <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
+  return <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] rounded-2xl border border-border bg-card p-4 sm:p-6">
     <div className="mx-auto w-fit max-w-full rounded-xl bg-primary-tint px-5 py-3 text-center font-bold"><Sprout className="mx-auto text-primary" />{data.title}</div>
     <svg viewBox="0 0 300 24" preserveAspectRatio="none" className="hidden h-6 w-full text-orange-500 sm:block" aria-hidden="true"><path d="M150 0V24M150 0Q150 12 100 12H65Q50 12 50 24M150 0Q150 12 200 12H235Q250 12 250 24" fill="none" stroke="currentColor" /></svg>
     <div className="grid items-start gap-4 sm:grid-cols-3">{branches.map((branch) => <section key={branch.id} className="min-w-0">

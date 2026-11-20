@@ -17,14 +17,14 @@ async function StudySets() {
     getStudentProfileWithStats(user.id),
     listStudySetsForUser(user.id, { page: 1, limit: 50, search: "", officialOnly: true }),
   ]);
-  return <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,8fr)_minmax(265px,2fr)]"><div className="min-w-0 space-y-5"><WelcomeHeroBanner profile={profile} today={dayInVietnam()}/><LearnHub profile={profile} library={library} /></div><aside className="space-y-4 lg:sticky lg:top-20"><HallOfFame students={students} compact/></aside></div>;
+  return <div className="grid min-w-0 w-full grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,265px)]"><div className="min-w-0 w-full space-y-5"><WelcomeHeroBanner profile={profile} today={dayInVietnam()}/><LearnHub profile={profile} library={library} /></div><aside className="min-w-0 w-full space-y-4 lg:sticky lg:top-20"><HallOfFame students={students} compact/></aside></div>;
 }
 
 export default function LearnPage() {
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+    <div className="min-w-0 w-full space-y-8">
+      <div className="flex min-w-0 w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 w-full sm:flex-1">
           <span className="eyebrow"><T message={"KHÔNG GIAN HỌC TẬP"} /></span>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             <T message={"Luyện trắc nghiệm"} />
@@ -36,7 +36,7 @@ export default function LearnPage() {
 
         <Link
           href="/learn/create"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover"
+          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-hover sm:w-auto"
         >
           <Plus size={17} aria-hidden="true" />
           <T message={"Tạo bộ đề mới"} />

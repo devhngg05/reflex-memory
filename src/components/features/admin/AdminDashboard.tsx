@@ -242,9 +242,9 @@ function BrandingSettingsPanel({
   };
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-12">
+    <div className="mt-6 grid min-w-0 w-full grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left Form Card */}
-      <Card className="lg:col-span-6">
+      <Card className="min-w-0 wrap-anywhere lg:col-span-6 [&>div]:px-4 sm:[&>div]:px-6">
         <CardHeader>
           <div className="flex items-center gap-2">
             <Palette size={18} className="text-primary" aria-hidden="true" />
@@ -358,9 +358,9 @@ function BrandingSettingsPanel({
       </Card>
 
       {/* Right Live Preview Card */}
-      <Card className="lg:col-span-6">
+      <Card className="min-w-0 wrap-anywhere lg:col-span-6 [&>div]:px-4 sm:[&>div]:px-6">
         <CardHeader>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Eye size={18} className="text-primary" aria-hidden="true" />
               <CardTitle>{t("Xem trước trực tiếp (Live Preview)")}</CardTitle>
@@ -381,8 +381,9 @@ function BrandingSettingsPanel({
             </div>
             <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 px-4 py-3.5 backdrop-blur-md">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="pointer-events-none">
+                <div className="pointer-events-none min-w-0 max-w-full">
                   <Brand
+                    className="min-w-0 max-w-full whitespace-normal [&>span:last-child]:min-w-0"
                     siteName={effectiveSiteName}
                     logoUrl={effectiveLogo}
                     tagline={effectiveTagline}
@@ -417,8 +418,9 @@ function BrandingSettingsPanel({
               {t("Trang chủ & Kèm khẩu hiệu")}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-              <div className="pointer-events-none">
+              <div className="pointer-events-none min-w-0 max-w-full">
                 <Brand
+                  className="min-w-0 max-w-full whitespace-normal [&>span:last-child]:min-w-0"
                   siteName={effectiveSiteName}
                   logoUrl={effectiveLogo}
                   tagline={effectiveTagline}
@@ -636,7 +638,7 @@ export function AdminDashboard() {
   ];
 
   return (
-    <section>
+    <section className="min-w-0 w-full">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="eyebrow">
@@ -656,22 +658,22 @@ export function AdminDashboard() {
         </button>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-8 grid min-w-0 w-full grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {cards.map(({ label, value, Icon, color }) => (
-          <article key={label} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+          <article key={label} className="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-5">
             <span className={`inline-flex rounded-xl p-2.5 ${color}`}>
               <Icon size={22} aria-hidden="true" />
             </span>
-            <p className="mt-4 text-3xl font-semibold tracking-tight">
+            <p className="mt-4 min-w-0 wrap-anywhere text-2xl font-semibold tracking-tight sm:text-3xl">
               {value?.toLocaleString(locale) ?? "—"}
             </p>
-            <h2 className="mt-1 text-sm text-slate-500 dark:text-slate-400">{label}</h2>
+            <h2 className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-sm">{label}</h2>
           </article>
         ))}
       </div>
 
       <div
-        className="mt-9 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3"
+        className="mt-9 flex min-w-0 w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap border-b border-slate-200 dark:border-slate-800 pb-3 motion-safe:scroll-smooth"
         role="tablist"
         aria-label={t("Phân hệ quản trị")}
       >
@@ -690,7 +692,7 @@ export function AdminDashboard() {
             aria-controls={`panel-${item.id}`}
             id={`tab-${item.id}`}
             onClick={() => changeTab(item.id)}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${
+            className={`shrink-0 rounded-xl px-4 py-3 text-sm font-semibold transition ${
               tab === item.id
                 ? "bg-orange-600 text-white"
                 : "text-slate-500 dark:text-slate-400 hover:bg-orange-50 dark:hover:bg-orange-950"
@@ -701,18 +703,18 @@ export function AdminDashboard() {
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+      <div className="min-w-0 w-full" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab !== "branding" && (
-          <div className="my-5 flex flex-wrap justify-between gap-3">
+          <div className="my-5 flex min-w-0 w-full flex-col justify-between gap-3 sm:flex-row">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
                 setPage(1);
                 setSearch(searchDraft);
               }}
-              className="flex flex-1 gap-2"
+              className="flex min-w-0 w-full flex-1 gap-2"
             >
-              <label className="relative min-w-40 max-w-md flex-1">
+              <label className="relative min-w-0 flex-1">
                 <span className="sr-only">{t("Tìm kiếm")}</span>
                 <Search
                   size={17}
@@ -737,10 +739,10 @@ export function AdminDashboard() {
                 {t("Tìm")}
               </button>
             </form>
-            <label>
+            <label className="min-w-0 w-full sm:w-auto">
               <span className="sr-only">{t("Lọc trạng thái")}</span>
               <select
-                className="form-input w-auto"
+                className="form-input min-w-0 w-full"
                 value={filter}
                 onChange={(event) => {
                   setFilter(event.target.value);
@@ -825,18 +827,18 @@ export function AdminDashboard() {
                   <tbody>
                     {users?.users.map((student) => (
                       <tr key={student.id}>
-                        <td>
-                          <p className="font-semibold text-slate-800 dark:text-slate-100">{student.name}</p>
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{student.email}</p>
+                        <td data-label={t("Học viên")}>
+                          <p className="wrap-anywhere font-semibold text-slate-800 dark:text-slate-100">{student.name}</p>
+                          <p className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400">{student.email}</p>
                         </td>
-                        <td>
+                        <td data-label={t("Cấp độ / XP")}>
                           Lv {student.level}
                           <span className="mt-1 block text-xs text-slate-400">
                             {student.xp} XP
                           </span>
                         </td>
-                        <td>{dateLabel(student.createdAt)}</td>
-                        <td>
+                        <td data-label={t("Ngày đăng ký")}>{dateLabel(student.createdAt)}</td>
+                        <td data-label={t("Trạng thái")}>
                           <span
                             className={`admin-badge ${
                               student.status === "ACTIVE"
@@ -847,10 +849,11 @@ export function AdminDashboard() {
                             {student.status === "ACTIVE" ? t("Đang hoạt động") : t("Đã khóa")}
                           </span>
                         </td>
-                        <td>
+                        <td data-label={t("Thao tác")}>
+                          <div className="flex items-center gap-2">
                           <button
                             disabled={busy}
-                            className="admin-button"
+                            className="admin-button min-w-0 flex-1 px-2 md:flex-none md:whitespace-nowrap md:px-3"
                             onClick={() =>
                               void mutate(
                                 "/api/admin/users",
@@ -868,15 +871,16 @@ export function AdminDashboard() {
                           <button
                             type="button"
                             disabled={busy}
-                            className="ml-2 inline-flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+                            className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-red-300 px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950 md:flex-none md:gap-2 md:whitespace-nowrap md:px-3"
                             onClick={() => {
                               setDeleteError("");
                               setDeleteTarget({ kind: "user", id: student.id, name: student.name });
                             }}
                           >
-                            <Trash2 size={16} aria-hidden="true" />
+                            <Trash2 size={16} className="shrink-0" aria-hidden="true" />
                             {t("Xóa tài khoản")}
                           </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -900,21 +904,21 @@ export function AdminDashboard() {
                   <tbody>
                     {sets?.sets.map((set) => (
                       <tr key={set.id}>
-                        <td>
-                          <p className="max-w-xs whitespace-normal font-semibold text-slate-800 dark:text-slate-100">
+                        <td data-label={t("Học liệu")}>
+                          <p className="whitespace-normal wrap-anywhere font-semibold text-slate-800 dark:text-slate-100 md:max-w-xs">
                             {set.title}
                           </p>
                           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             {set.creatorName} · {dateLabel(set.createdAt)}
                           </p>
                         </td>
-                        <td>{set.questionCount}</td>
-                        <td>
+                        <td data-label={t("Câu hỏi")}>{set.questionCount}</td>
+                        <td data-label={t("Trạng thái")}>
                           <span className="admin-badge bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {t(statusLabel(set.status))}
                           </span>
                         </td>
-                        <td>
+                        <td data-label={t("Official")}>
                           <button
                             className={`admin-button ${
                               set.isOfficial
@@ -938,10 +942,10 @@ export function AdminDashboard() {
                             {set.isOfficial ? t("★ Official · Tắt") : t("Bật Official")}
                           </button>
                         </td>
-                        <td>
-                          <div className="flex gap-2">
+                        <td data-label={t("Thao tác")}>
+                          <div className="flex flex-wrap gap-2 md:flex-nowrap">
                             <button
-                              className="admin-button"
+                              className="admin-button md:whitespace-nowrap"
                               disabled={busy || detailLoading}
                               onClick={() => void loadDetail(set.id)}
                             >
@@ -949,7 +953,7 @@ export function AdminDashboard() {
                             </button>
                             <button
                               type="button"
-                              className="inline-flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
+                              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950 md:whitespace-nowrap"
                               disabled={busy || set.status === "PENDING"}
                               onClick={() => {
                                 setDeleteError("");
@@ -973,10 +977,10 @@ export function AdminDashboard() {
                 {reports?.reports.map((report) => (
                   <article
                     key={report.id}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5"
+                    className="min-w-0 wrap-anywhere rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5"
                   >
                     <div className="flex flex-wrap justify-between gap-3">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <p className="font-semibold">{report.setTitle}</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                           {report.userName} · {report.userEmail} ·{" "}
@@ -1075,8 +1079,8 @@ export function AdminDashboard() {
         )}
         {detail && !detailLoading && tab !== "branding" && (
           <section className="mt-10 border-t border-slate-200 dark:border-slate-800 pt-8">
-            <div className="mb-6 flex items-center justify-between gap-4">
-              <div>
+            <div className="mb-6 flex min-w-0 items-center justify-between gap-4">
+              <div className="min-w-0 wrap-anywhere">
                 <p className="eyebrow">{t("BIÊN TẬP HỌC LIỆU")}</p>
                 <h2 className="mt-2 text-xl font-semibold">{detail.title}</h2>
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -1124,6 +1128,7 @@ export function AdminDashboard() {
         )}
       </div>
       <Modal
+        className="min-w-0 wrap-anywhere"
         open={deleteTarget !== null}
         onClose={() => { if (!isDeleting) setDeleteTarget(null); }}
         title={t(deleteTarget?.kind === "user" ? "Xóa tài khoản" : "Xóa học liệu")}

@@ -453,7 +453,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
           </div>
 
           {session.author && (
-            <div className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-800/80 px-3 py-2 sm:self-auto">
+            <div className="inline-flex min-w-0 max-w-full items-center gap-2.5 self-start rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-800/80 px-3 py-2 sm:self-auto">
               <Avatar
                 image={session.author.image}
                 name={session.author.name}
@@ -478,7 +478,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
 
       {/* Live HUD + Smooth Progress Bar */}
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
               {t("Câu")} {index + 1} <span className="font-normal text-slate-400">/ {total}</span>
@@ -489,7 +489,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
             {isArena && <ComboBadge combo={streak} show={streak > 0} />}
           </div>
 
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-3.5">
             <QuestionTimer elapsedMs={elapsedMs} />
             {isArena && (
               <Badge variant="sky" size="sm" icon={<Timer size={12} />}>
@@ -530,7 +530,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
           />
         </div>
 
-        <Card className="p-5 sm:p-7">
+        <Card className="min-w-0 p-4 sm:p-6">
           <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-400">
             <span className="font-semibold uppercase tracking-wider text-primary">
               {t("Câu hỏi")} {index + 1}
@@ -538,7 +538,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
             <span>{t("Chọn 1 đáp án đúng nhất")}</span>
           </div>
 
-          <h2 className="mb-6 text-base font-semibold leading-relaxed text-slate-900 dark:text-slate-100 sm:text-lg">
+          <h2 className="mb-6 [overflow-wrap:anywhere] text-base font-semibold leading-relaxed text-slate-900 dark:text-slate-100 sm:text-lg">
             {question.questionText}
           </h2>
 
@@ -554,7 +554,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
                     disabled={isLocked}
                     aria-pressed={selected}
                     className={cn(
-                      "option-btn group flex w-full items-start gap-3.5 rounded-2xl border px-4 py-3.5 text-left text-sm font-medium transition-all duration-150 disabled:opacity-70",
+                      "option-btn group flex w-full items-start gap-2 sm:gap-3.5 rounded-2xl border px-3 sm:px-4 py-3.5 text-left text-sm font-medium transition-all duration-150 disabled:opacity-70",
                       selected
                         ? "border-2 border-primary bg-primary-tint text-slate-900 dark:text-slate-100 shadow-2xs"
                         : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-orange-300 dark:hover:border-orange-800 hover:bg-primary-tint/40",
@@ -572,7 +572,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
                       {LETTERS[optionIndex]}
                     </span>
 
-                    <span className="flex-1 leading-relaxed">{option}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere] leading-relaxed">{option}</span>
 
                     <span className="flex shrink-0 items-center gap-2">
                       {selected && (
@@ -580,7 +580,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
                           <Check size={13} aria-hidden="true" />
                         </span>
                       )}
-                      <kbd className="hidden rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-400 sm:inline">
+                      <kbd className="whitespace-nowrap hidden rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-400 sm:inline">
                         {KEY_HINTS[optionIndex]}
                       </kbd>
                     </span>
@@ -591,37 +591,38 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
           </ul>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800 pt-4 text-xs text-slate-500 dark:text-slate-400">
-            <p>
+            <p className="hidden sm:block">
               {t("Chọn đáp án để tự động chuyển câu · Tự động nộp khi đủ câu · Phím tắt:")}{" "}
-              <kbd className="rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
+              <kbd className="whitespace-nowrap rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
                 1–4
               </kbd>{" "}
               {t("hoặc")}{" "}
-              <kbd className="rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
+              <kbd className="whitespace-nowrap rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 font-mono">
                 A–D
               </kbd>
             </p>
-            <p className="flex items-center gap-1">{t("Chuyển câu")} <kbd className="font-mono">&lt;</kbd> <kbd className="font-mono">&gt;</kbd></p>
+            <p className="hidden items-center gap-1 sm:flex">{t("Chuyển câu")} <kbd className="whitespace-nowrap font-mono">&lt;</kbd> <kbd className="whitespace-nowrap font-mono">&gt;</kbd></p>
             <p className="text-slate-400">{t("Trả lời < 8 giây đạt mức Phản xạ xuất sắc")}</p>
           </div>
         </Card>
       </div>
 
       {/* Question Grid & Prev/Next Controls */}
-      <Card className="grid grid-cols-2 items-center gap-3 p-4 sm:grid-cols-[auto_1fr_auto]">
+      <Card className="grid grid-cols-2 items-center gap-3 p-4 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
         <Button
           type="button"
           variant="outline"
           size="sm"
           disabled={index === 0 || isLocked}
           leftIcon={<ArrowLeft size={14} />}
+          className="whitespace-nowrap"
           onClick={() => goTo(index - 1)}
           aria-label={t("Câu trước")}
         >
           {t("Câu trước")}
         </Button>
 
-        <div className="order-first col-span-2 grid grid-cols-6 gap-2 sm:order-none sm:col-span-1 sm:grid-cols-9 md:grid-cols-10">
+        <div className="order-first col-span-2 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(2rem,1fr))] gap-2 lg:order-none lg:col-span-1">
           {session.questions.map((item, i) => {
             const isCurrent = i === index;
             const isAnswered = Boolean(answers[item.id]);
@@ -654,6 +655,7 @@ export function QuizPlayer({ setId, mode, nodeId }: QuizPlayerProps) {
           size="sm"
           disabled={index === total - 1 || isLocked || (isArena && index >= answeredCount)}
           rightIcon={<ArrowRight size={14} />}
+          className="whitespace-nowrap"
           onClick={() => goTo(index + 1)}
           aria-label={t("Câu tiếp theo")}
         >

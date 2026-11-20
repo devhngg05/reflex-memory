@@ -111,7 +111,7 @@ export function Dashboard({ setId }: DashboardProps) {
   const groupOrder = ["MASTERED", "DEVELOPING", "WEAK"] as const;
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8 [overflow-wrap:anywhere]">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Link
@@ -232,7 +232,7 @@ export function Dashboard({ setId }: DashboardProps) {
           <div className="grid gap-3 p-4 sm:grid-cols-2">
             {data.nodes.filter((node) => node.group === "WEAK").map((node) => (
               <article key={node.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
-                <div className="flex items-start justify-between gap-3"><h3 className="font-semibold">{node.topicName}</h3><Badge variant={GROUP_BADGE_VARIANTS[node.group]} size="md" dot>{t("Ưu tiên ôn tập")}</Badge></div>
+                <div className="flex flex-wrap items-start justify-between gap-3"><h3 className="font-semibold">{node.topicName}</h3><Badge variant={GROUP_BADGE_VARIANTS[node.group]} size="md" dot>{t("Ưu tiên ôn tập")}</Badge></div>
                 <p className="text-xs text-muted">{node.attemptsCount} {t("lượt trả lời · Phản xạ trung bình")} {node.avgResponseTime.toFixed(1)}s</p>
                 <div><div className="mb-1 flex justify-between text-xs"><span>{t("Độ thành thạo")}</span><span>{node.masteryPercent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-orange-500" style={{ width: `${node.masteryPercent}%` }}/></div></div>
                 <Link href={`/learn/quiz/${data.setId}?nodeId=${node.id}`} className="inline-flex rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700">{t("Ôn tập ngay")}</Link>

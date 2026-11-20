@@ -121,7 +121,7 @@ export function ActivityHeatmap({ activity }: { activity: ActivityDay[] }) {
           </div>
 
           {/* Heatmap grid */}
-          <div className="mt-4 w-full overflow-x-auto pb-2">
+          <div className="mt-4 w-full max-w-full overflow-x-auto pb-2">
             <div className="mx-auto flex w-max min-w-[520px] gap-1">
               {/* Weekday labels column */}
               <div className="grid w-9 shrink-0 grid-rows-8 gap-1 text-[9px] text-muted">
